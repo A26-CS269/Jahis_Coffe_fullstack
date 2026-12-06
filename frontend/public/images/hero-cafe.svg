@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="800" y2="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#20120B"/>
+      <stop offset="55%" stop-color="#3D261C"/>
+      <stop offset="100%" stop-color="#7C4B27"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.78" cy="0.22" r="0.55">
+      <stop offset="0%" stop-color="#F5B027" stop-opacity="0.38"/>
+      <stop offset="55%" stop-color="#C28047" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#20120B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cup" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF6F0"/>
+      <stop offset="100%" stop-color="#DFCBB0"/>
+    </linearGradient>
+    <radialGradient id="crema" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0%" stop-color="#D4955A"/>
+      <stop offset="70%" stop-color="#8C522B"/>
+      <stop offset="100%" stop-color="#532B14"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#E7D6BE" stop-opacity="0.22"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="520" fill="url(#bg)"/>
+  <rect width="800" height="520" fill="url(#sun)"/>
+
+  <!-- Warm wood table surface -->
+  <ellipse cx="480" cy="430" rx="340" ry="62" fill="#170C07" opacity="0.55"/>
+
+  <!-- Saucer -->
+  <ellipse cx="430" cy="390" rx="165" ry="38" fill="#E7D6BE"/>
+  <ellipse cx="430" cy="386" rx="140" ry="28" fill="#FAF6F0"/>
+  <ellipse cx="430" cy="388" rx="92" ry="18" fill="#D5BFA1"/>
+
+  <!-- Ceramic Cup -->
+  <path d="M312 246 C312 358, 355 390, 430 390 C505 390, 548 358, 548 246 Z" fill="url(#cup)"/>
+  <!-- Cup Handle -->
+  <path d="M542 268 C584 268, 594 328, 536 340" stroke="#EFE2D0" stroke-width="20" stroke-linecap="round" fill="none"/>
+  <path d="M542 268 C576 268, 584 320, 536 334" stroke="#C8B092" stroke-width="5" stroke-linecap="round" fill="none" opacity="0.45"/>
+
+  <!-- Cup Rim & Latte Art -->
+  <ellipse cx="430" cy="246" rx="118" ry="32" fill="#FAF6F0"/>
+  <ellipse cx="430" cy="246" rx="108" ry="27" fill="url(#crema)"/>
+
+  <!-- Rosetta Latte Art -->
+  <g fill="#FAF6F0" opacity="0.93">
+    <path d="M430 232 C412 232, 396 238, 392 244 C404 246, 418 242, 430 238 C442 242, 456 246, 468 244 C464 238, 448 232, 430 232 Z"/>
+    <path d="M430 241 C414 241, 400 247, 398 252 C410 254, 420 250, 430 246 C440 250, 450 254, 462 252 C460 247, 446 241, 430 241 Z"/>
+    <path d="M430 249 C418 249, 410 255, 412 260 C420 260, 426 257, 430 254 C434 257, 440 260, 448 260 C450 255, 442 249, 430 249 Z"/>
+    <path d="M430 230 C424 224, 436 224, 430 230 Z"/>
+  </g>
+
+  <!-- Gentle Steam -->
+  <path d="M390 205 C380 182, 405 162, 395 138" stroke="#FAF6F0" stroke-width="4" stroke-linecap="round" opacity="0.28"/>
+  <path d="M432 198 C422 170, 448 148, 436 120" stroke="#F5B027" stroke-width="4" stroke-linecap="round" opacity="0.32"/>
+  <path d="M472 206 C464 184, 486 164, 476 142" stroke="#FAF6F0" stroke-width="3.5" stroke-linecap="round" opacity="0.22"/>
+
+  <!-- Iced Matcha Glass on the right -->
+  <g transform="translate(565, 190)">
+    <ellipse cx="70" cy="212" rx="52" ry="12" fill="#170C07" opacity="0.45"/>
+    <path d="M22 36 L34 202 C36 212, 104 212, 106 202 L118 36 Z" fill="url(#glass)" stroke="#FAF6F0" stroke-opacity="0.38" stroke-width="2"/>
+    <!-- Milk bottom -->
+    <path d="M32 145 L35 198 C37 206, 103 206, 105 198 L108 145 Z" fill="#FAF6F0" opacity="0.9"/>
+    <!-- Matcha top -->
+    <path d="M26 76 L32 150 C52 160, 88 142, 108 150 L114 76 Z" fill="#6F9A49"/>
+    <ellipse cx="70" cy="76" rx="44" ry="9" fill="#89B65D"/>
+    <!-- Ice cubes -->
+    <rect x="42" y="84" width="22" height="22" rx="5" transform="rotate(-12 53 95)" fill="#FFFFFF" opacity="0.35"/>
+    <rect x="72" y="92" width="24" height="24" rx="5" transform="rotate(14 84 104)" fill="#FFFFFF" opacity="0.3"/>
+  </g>
+
+  <!-- Coffee Beans scattered -->
+  <g fill="#2A160D" stroke="#6E442C" stroke-width="1.5">
+    <ellipse cx="220" cy="395" rx="16" ry="10" transform="rotate(-24 220 395)"/>
+    <ellipse cx="255" cy="415" rx="14" ry="9" transform="rotate(18 255 415)"/>
+    <ellipse cx="645" cy="422" rx="15" ry="9.5" transform="rotate(-15 645 422)"/>
+  </g>
+</svg>

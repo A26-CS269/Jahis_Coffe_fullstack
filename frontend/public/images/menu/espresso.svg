@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7EFE4"/>
+      <stop offset="100%" stop-color="#EBD9C1"/>
+    </linearGradient>
+    <radialGradient id="espressoCrema" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0%" stop-color="#D4955A"/>
+      <stop offset="65%" stop-color="#8B4E24"/>
+      <stop offset="100%" stop-color="#3E1E0D"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="242" rx="95" ry="20" fill="#D5BC9D"/>
+  <ellipse cx="200" cy="238" rx="82" ry="16" fill="#FAF6F0"/>
+  <path d="M138 145 C138 214, 160 236, 200 236 C240 236, 262 214, 262 145 Z" fill="#FFFFFF"/>
+  <path d="M258 158 C282 158, 286 196, 254 204" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round"/>
+  <ellipse cx="200" cy="145" rx="62" ry="16" fill="#FAF6F0"/>
+  <ellipse cx="200" cy="145" rx="55" ry="13" fill="url(#espressoCrema)"/>
+  <path d="M180 118 C174 102, 190 92, 184 78" stroke="#A46835" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+  <path d="M206 114 C200 96, 216 86, 210 70" stroke="#A46835" stroke-width="3" stroke-linecap="round" opacity="0.35"/>
+  <ellipse cx="120" cy="245" rx="11" ry="7" transform="rotate(-20 120 245)" fill="#3D261C"/>
+  <ellipse cx="282" cy="248" rx="10" ry="6.5" transform="rotate(24 282 248)" fill="#3D261C"/>
+</svg>

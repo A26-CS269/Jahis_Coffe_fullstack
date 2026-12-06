@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6EEE3"/>
+      <stop offset="100%" stop-color="#E7D4BA"/>
+    </linearGradient>
+    <linearGradient id="coffee" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6D3C1E"/>
+      <stop offset="100%" stop-color="#241108"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="252" rx="64" ry="12" fill="#C9B090" opacity="0.5"/>
+  <path d="M148 74 L158 244 C160 253, 240 253, 242 244 L252 74 Z" fill="#FFFFFF" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M153 108 L160 240 C162 248, 238 248, 240 240 L247 108 Z" fill="url(#coffee)"/>
+  <ellipse cx="200" cy="108" rx="47" ry="9" fill="#8C532E"/>
+  <rect x="170" y="102" width="24" height="24" rx="5" transform="rotate(-14 182 114)" fill="#FFFFFF" opacity="0.32"/>
+  <rect x="204" y="106" width="24" height="24" rx="5" transform="rotate(12 216 118)" fill="#FFFFFF" opacity="0.28"/>
+  <rect x="186" y="132" width="22" height="22" rx="5" transform="rotate(6 197 143)" fill="#FFFFFF" opacity="0.22"/>
+  <ellipse cx="200" cy="74" rx="52" ry="10" fill="none" stroke="#FFFFFF" stroke-width="2.5"/>
+</svg>

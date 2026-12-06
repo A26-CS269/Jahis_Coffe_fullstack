@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF2E6"/>
+      <stop offset="100%" stop-color="#EBD3B4"/>
+    </linearGradient>
+    <linearGradient id="milk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDF9"/>
+      <stop offset="100%" stop-color="#F2E2CC"/>
+    </linearGradient>
+    <linearGradient id="aren" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9A531E"/>
+      <stop offset="100%" stop-color="#4A2108"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#C9B090" opacity="0.5"/>
+  <!-- Clear Cup -->
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.4" stroke="#FFFFFF" stroke-width="2.5"/>
+  <!-- Palm Sugar Layer -->
+  <path d="M156 206 C178 214, 218 198, 244 206 L242 242 C240 250, 160 250, 158 242 Z" fill="url(#aren)"/>
+  <!-- Fresh Milk Layer -->
+  <path d="M151 124 C178 130, 222 118, 249 124 L244 208 C218 200, 178 216, 156 208 Z" fill="url(#milk)"/>
+  <!-- Espresso Top Layer -->
+  <path d="M149 94 L251 94 L249 126 C222 120, 178 132, 151 126 Z" fill="#764222"/>
+  <ellipse cx="200" cy="94" rx="51" ry="9" fill="#B57542"/>
+  <!-- Ice cubes -->
+  <rect x="168" y="96" width="24" height="24" rx="5" transform="rotate(-12 180 108)" fill="#FFFFFF" opacity="0.38"/>
+  <rect x="206" y="102" width="24" height="24" rx="5" transform="rotate(16 218 114)" fill="#FFFFFF" opacity="0.32"/>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF0E2"/>
+      <stop offset="100%" stop-color="#E8CEAC"/>
+    </linearGradient>
+    <linearGradient id="coffee" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#C88D56"/>
+      <stop offset="100%" stop-color="#8A5229"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#C9B090" opacity="0.5"/>
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M156 212 C180 220, 220 202, 244 210 L242 242 C240 250, 160 250, 158 242 Z" fill="#5A280A"/>
+  <path d="M151 116 L249 116 L244 212 C220 204, 180 222, 156 214 Z" fill="url(#coffee)"/>
+  <!-- Thick Cream Foam Cap -->
+  <path d="M148 84 L252 84 L249 118 C222 124, 178 124, 151 118 Z" fill="#FFFDF8"/>
+  <ellipse cx="200" cy="84" rx="52" ry="10" fill="#FFF8EE"/>
+  <!-- Caramel drizzle -->
+  <path d="M166 84 C178 90, 192 80, 204 86 C216 92, 228 82, 236 85" stroke="#A45B24" stroke-width="4" stroke-linecap="round"/>
+</svg>

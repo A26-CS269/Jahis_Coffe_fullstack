@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF0EE"/>
+      <stop offset="100%" stop-color="#F0D8D4"/>
+    </linearGradient>
+    <linearGradient id="berry" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E2525E"/>
+      <stop offset="100%" stop-color="#B92A39"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#CFA9A3" opacity="0.5"/>
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="2.5"/>
+  <!-- Strawberry puree bottom -->
+  <path d="M156 202 C180 210, 220 194, 244 202 L242 242 C240 250, 160 250, 158 242 Z" fill="url(#berry)"/>
+  <!-- Milk middle -->
+  <path d="M152 142 C180 148, 220 136, 248 142 L244 204 C220 196, 180 212, 156 204 Z" fill="#FFFDF9"/>
+  <!-- Matcha top -->
+  <path d="M149 92 L251 92 L248 144 C220 138, 180 150, 152 144 Z" fill="#71A348"/>
+  <ellipse cx="200" cy="92" rx="51" ry="9" fill="#8EC062"/>
+  <rect x="172" y="100" width="22" height="22" rx="5" transform="rotate(-10 183 111)" fill="#FFFFFF" opacity="0.32"/>
+  <rect x="206" y="104" width="22" height="22" rx="5" transform="rotate(15 217 115)" fill="#FFFFFF" opacity="0.28"/>
+</svg>

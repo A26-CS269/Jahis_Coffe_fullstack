@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5EA"/>
+      <stop offset="100%" stop-color="#F7DFC4"/>
+    </linearGradient>
+    <linearGradient id="squash" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFEAD0" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#F7B872" stop-opacity="0.88"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#D5B594" opacity="0.5"/>
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M150 96 L250 96 L242 242 C240 250, 160 250, 158 242 Z" fill="url(#squash)"/>
+  <!-- Lychee fruit -->
+  <circle cx="182" cy="198" r="18" fill="#FFF9F2" stroke="#E5CFC0" stroke-width="2"/>
+  <circle cx="216" cy="216" r="16" fill="#FFF9F2" stroke="#E5CFC0" stroke-width="2"/>
+  <!-- Mint leaf -->
+  <path d="M206 94 C214 70, 238 66, 242 84 C228 96, 214 96, 206 94 Z" fill="#5D9E47"/>
+  <!-- Bubbles & Ice -->
+  <rect x="168" y="106" width="24" height="24" rx="5" transform="rotate(-12 180 118)" fill="#FFFFFF" opacity="0.42"/>
+  <rect x="204" y="114" width="22" height="22" rx="5" transform="rotate(14 215 125)" fill="#FFFFFF" opacity="0.35"/>
+  <circle cx="176" cy="162" r="3" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="222" cy="154" r="2.5" fill="#FFFFFF" opacity="0.7"/>
+  <circle cx="198" cy="176" r="2" fill="#FFFFFF" opacity="0.7"/>
+</svg>

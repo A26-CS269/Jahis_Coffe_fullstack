@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FBF3E4"/>
+      <stop offset="100%" stop-color="#EED4AE"/>
+    </linearGradient>
+    <linearGradient id="latte" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E2A45A"/>
+      <stop offset="100%" stop-color="#B87131"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#C9B090" opacity="0.5"/>
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M150 112 L250 112 L242 242 C240 250, 160 250, 158 242 Z" fill="url(#latte)"/>
+  <!-- Butterscotch Swirl -->
+  <path d="M156 140 C176 160, 168 188, 192 204 C214 218, 210 236, 234 238" stroke="#D97E24" stroke-width="7" stroke-linecap="round" opacity="0.8"/>
+  <path d="M242 135 C224 155, 232 178, 210 194" stroke="#C86D18" stroke-width="6" stroke-linecap="round" opacity="0.7"/>
+  <!-- Foam Cap -->
+  <path d="M148 84 L252 84 L250 114 C224 120, 176 120, 150 114 Z" fill="#FFFDF8"/>
+  <ellipse cx="200" cy="84" rx="52" ry="10" fill="#FFF7EA"/>
+  <rect x="172" y="122" width="22" height="22" rx="5" transform="rotate(-10 183 133)" fill="#FFFFFF" opacity="0.28"/>
+  <rect x="206" y="130" width="22" height="22" rx="5" transform="rotate(14 217 141)" fill="#FFFFFF" opacity="0.25"/>
+</svg>

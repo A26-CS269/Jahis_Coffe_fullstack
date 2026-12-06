@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-espresso-950: #20120b;
+  --color-espresso-900: #2c1a12;
+  --color-coffee-900: #3d261c;
+  --color-coffee-700: #5b3c2d;
+  --color-coffee-500: #876351;
+  --color-caramel-600: #a46835;
+  --color-caramel-500: #c28047;
+  --color-amber-cta: #f5b027;
+  --color-amber-hover: #e29b14;
+  --color-cream-50: #faf6f0;
+  --color-cream-100: #f3e8d8;
+  --color-cream-200: #e7d6be;
+}
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, Cambria, serif;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes fadeInSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: fadeInSlideUp 0.22s ease-out both;
+}
