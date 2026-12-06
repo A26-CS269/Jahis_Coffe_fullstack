@@ -1,34 +1,44 @@
-import { Coffee, Flame, Minus, Plus, Snowflake, X } from 'lucide-react';
+import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, X, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatRupiah } from '../services/api.js';
+import { getDefaultTemperature, getDrinkTempMode } from '../utils/drinkOptions.js';
 
 const SUGAR_OPTIONS = ['Normal Sugar', 'Less Sugar', 'No Sugar'];
 
-export default function ProductDetailModal({ product, onClose }) {
+export default function ProductDetailModal({
+  product,
+  initialTemperature,
+  onClose,
+  onDirectOrder,
+}) {
   const { addItem } = useCart();
   const { showToast } = useToast();
 
-  const isColdOnly = product.category_slug === 'milkshake-squash';
-  const isEspressoOnly = product.slug === 'espresso';
+  const tempMode = getDrinkTempMode(product);
 
   const [temperature, setTemperature] = useState(
-    isEspressoOnly ? 'Hot' : 'Iced'
+    initialTemperature || getDefaultTemperature(product)
   );
-  const [sugar, setSugar] = useState('Normal Sugar');
+  const [sugar, setSugar] = useState(
+    product.slug === 'espresso' ? 'No Sugar' : 'Normal Sugar'
+  );
   const [quantity, setQuantity] = useState(1);
   const [itemNote, setItemNote] = useState('');
 
   function handleAddToCart(e) {
     e.preventDefault();
+    const resolvedTemp =
+      tempMode === 'both' ? temperature : getDefaultTemperature(product);
     const options = {
-      temperature: isColdOnly ? 'Iced' : isEspressoOnly ? 'Hot' : temperature,
-      sugar: isEspressoOnly ? 'No Sugar' : sugar,
+      temperature: resolvedTemp,
+      sugar: product.slug === 'espresso' ? 'No Sugar' : sugar,
       itemNote: itemNote.trim(),
     };
     addItem(product, quantity, options);
-    showToast(`${quantity}x ${product.name} ditambahkan ke keranjang`);
+    const label = resolvedTemp === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
+    showToast(`${quantity}x ${product.name} • ${label} ditambahkan ke keranjang`);
     onClose();
   }
 
@@ -67,7 +77,10 @@ export default function ProductDetailModal({ product, onClose }) {
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleAddToCart} className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+        <form
+          onSubmit={handleAddToCart}
+          className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6"
+        >
           <div>
             <div className="flex items-start justify-between gap-3">
               <h2 className="font-display text-xl font-bold text-espresso-900">
@@ -84,10 +97,10 @@ export default function ProductDetailModal({ product, onClose }) {
             )}
           </div>
 
-          {!isColdOnly && !isEspressoOnly && (
+          {tempMode === 'both' ? (
             <div>
               <p className="mb-2 text-xs font-bold text-espresso-900">
-                Penyajian
+                Pilih Penyajian (Panas / Dingin)
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -100,7 +113,7 @@ export default function ProductDetailModal({ product, onClose }) {
                   }`}
                 >
                   <Snowflake className="h-3.5 w-3.5" />
-                  Iced (Dingin)
+                  Dingin (Ice)
                 </button>
                 <button
                   type="button"
@@ -112,13 +125,27 @@ export default function ProductDetailModal({ product, onClose }) {
                   }`}
                 >
                   <Flame className="h-3.5 w-3.5" />
-                  Hot (Hangat)
+                  Panas (Hot)
                 </button>
               </div>
             </div>
+          ) : (
+            <div className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-coffee-700 ring-1 ring-cream-200">
+              {tempMode === 'hot-only' ? (
+                <>
+                  <Flame className="h-3.5 w-3.5 text-orange-600" />
+                  Disajikan Panas (Hot Only)
+                </>
+              ) : (
+                <>
+                  <Snowflake className="h-3.5 w-3.5 text-sky-600" />
+                  Disajikan Dingin (Ice Only)
+                </>
+              )}
+            </div>
           )}
 
-          {!isEspressoOnly && (
+          {product.slug !== 'espresso' && (
             <div>
               <p className="mb-2 text-xs font-bold text-espresso-900">
                 Takaran Gula
@@ -150,39 +177,67 @@ export default function ProductDetailModal({ product, onClose }) {
               type="text"
               value={itemNote}
               onChange={(e) => setItemNote(e.target.value)}
-              placeholder="Contoh: Extra ice, tanpa whip cream..."
+              placeholder="Contoh: Extra ice, less foam..."
               maxLength={80}
               className="w-full rounded-xl bg-white px-3.5 py-2.5 text-xs text-espresso-900 ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
             />
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-cream-200 pt-4">
-            <div className="flex items-center gap-2 rounded-xl bg-white p-1 ring-1 ring-cream-200">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-cream-100 text-espresso-900 hover:bg-cream-200"
-              >
-                <Minus className="h-3.5 w-3.5" />
-              </button>
-              <span className="w-7 text-center text-sm font-extrabold text-espresso-900">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-espresso-900 text-white hover:bg-coffee-700"
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </button>
+          <div className="space-y-3 border-t border-cream-200 pt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-coffee-700">Jumlah</span>
+              <div className="flex items-center gap-2 rounded-xl bg-white p-1 ring-1 ring-cream-200">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-cream-100 text-espresso-900 hover:bg-cream-200"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="w-7 text-center text-sm font-extrabold text-espresso-900">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-espresso-900 text-white hover:bg-coffee-700"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
-            <button
-              type="submit"
-              className="flex-1 cursor-pointer rounded-xl bg-amber-cta px-4 py-3 text-xs font-extrabold text-espresso-900 shadow-sm transition hover:bg-amber-hover active:scale-[0.99]"
-            >
-              Tambah • {formatRupiah(product.price * quantity)}
-            </button>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="submit"
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-espresso-900 px-3 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-coffee-700 active:scale-[0.99]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-amber-cta" />
+                + Keranjang
+              </button>
+
+              {onDirectOrder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const resolvedTemp =
+                      tempMode === 'both'
+                        ? temperature
+                        : getDefaultTemperature(product);
+                    onDirectOrder({
+                      temperature: resolvedTemp,
+                      sugar: product.slug === 'espresso' ? 'No Sugar' : sugar,
+                      quantity,
+                      itemNote: itemNote.trim(),
+                    });
+                  }}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-cta px-3 py-3 text-xs font-extrabold text-espresso-900 shadow-sm transition hover:bg-amber-hover active:scale-[0.99]"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Pesan • {formatRupiah(product.price * quantity)}
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>

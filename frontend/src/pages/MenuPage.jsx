@@ -75,7 +75,7 @@ export default function MenuPage() {
             Katalog Minuman
           </p>
           <h1 className="font-display text-2xl font-bold text-espresso-900 sm:text-3xl">
-            Menu KopiKita
+            Menu JahisCoffee
           </h1>
           <p className="mt-1 text-xs text-coffee-500">
             Klik kartu menu untuk mengatur es, gula, atau tambah catatan khusus.

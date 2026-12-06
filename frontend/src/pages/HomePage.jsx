@@ -71,7 +71,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-xs">
                 <Sparkles className="h-3.5 w-3.5 text-amber-cta" />
-                PROMO SPESIAL CAFE
+                TERANGI JALANMU
               </span>
               <span className="text-xs font-medium text-cream-200">
                 Halo, Selamat Datang {user ? user.name.split(' ')[0] : 'Penikmat Kopi'} 👋
@@ -84,8 +84,9 @@ export default function HomePage() {
             </h1>
 
             <p className="max-w-xl text-xs leading-relaxed text-cream-100/90 sm:text-sm">
-              Seduhan arabika pilihan dan ceremonial matcha langsung dari bar kami.
-              Pesan praktis dari meja tanpa antre, bayar instan lewat QRIS atau di kasir.
+              Setiap tegukan, langkah kebaikan. Bersama menebar manfaat,
+              menerangi jalan sesama. Pesan langsung dari meja, bayar praktis
+              lewat QRIS atau di kasir.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -110,7 +111,7 @@ export default function HomePage() {
             <div className="overflow-hidden rounded-2xl bg-espresso-950/30 ring-1 ring-white/15 shadow-2xl">
               <img
                 src="/images/hero-cafe.svg"
-                alt="Seduhan Kopi & Matcha KopiKita"
+                alt="Seduhan Kopi & Matcha JahisCoffee"
                 className="h-64 w-full object-cover"
               />
             </div>

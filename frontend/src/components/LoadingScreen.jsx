@@ -1,12 +1,14 @@
-import { Coffee } from 'lucide-react';
-
 export default function LoadingScreen() {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-6 text-center">
-      <div className="flex h-14 w-14 animate-pulse items-center justify-center rounded-2xl bg-cream-100 text-espresso-900">
-        <Coffee className="h-7 w-7" />
+      <div className="flex h-16 w-16 animate-pulse items-center justify-center overflow-hidden rounded-2xl bg-white p-2 shadow-sm ring-1 ring-cream-200">
+        <img
+          src="/images/jahis-logo-full.png"
+          alt="JahisCoffee"
+          className="h-full w-full object-contain"
+        />
       </div>
-      <p className="text-sm font-medium text-coffee-700">Memuat KopiKita...</p>
+      <p className="text-sm font-medium text-coffee-700">Memuat JahisCoffee...</p>
     </div>
   );
 }

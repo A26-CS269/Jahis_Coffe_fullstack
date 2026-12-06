@@ -45,12 +45,16 @@ export default function Layout() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           {/* Brand */}
           <Link to="/" className="group flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-espresso-900 text-amber-cta shadow-xs transition group-hover:scale-105">
-              <Coffee className="h-5 w-5" />
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-xs ring-1 ring-cream-200 transition group-hover:scale-105">
+              <img
+                src="/images/jahis-logo-mark.png"
+                alt="Logo JahisCoffee"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <span className="block text-lg leading-none font-extrabold tracking-tight text-espresso-900">
-                Kopi<span className="text-caramel-600">Kita</span>
+                Jahis<span className="text-caramel-600">Coffee</span>
               </span>
               <span className="hidden text-[10px] font-semibold tracking-wider text-coffee-500 uppercase sm:block">
                 Specialty Coffee &amp; Matcha
@@ -160,12 +164,12 @@ export default function Layout() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-6 text-xs text-coffee-500 sm:flex-row lg:px-8">
           <div className="flex items-center gap-3">
             <span className="font-extrabold text-espresso-900">
-              Kopi<span className="text-caramel-600">Kita</span>
+              Jahis<span className="text-caramel-600">Coffee</span>
             </span>
             <span>•</span>
             <span className="inline-flex items-center gap-1">
               <MapPin className="h-3.5 w-3.5 text-caramel-600" />
-              Pesan dari Meja &amp; Pickup Instan
+              @jahiscoffeeshop • Terangi Jalanmu
             </span>
             <span className="hidden lg:inline">•</span>
             <span className="hidden items-center gap-1 lg:inline-flex">

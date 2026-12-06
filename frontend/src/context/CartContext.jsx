@@ -93,6 +93,36 @@ export function CartProvider({ children }) {
     });
   }, []);
 
+  const updateItemTemperature = useCallback((cartKey, nextTemp) => {
+    setItems((prev) => {
+      const target = prev.find((i) => i.cartKey === cartKey);
+      if (!target) return prev;
+      const nextOptions = {
+        ...(target.options || { sugar: 'Normal Sugar', itemNote: '' }),
+        temperature: nextTemp,
+      };
+      const nextKey = buildItemKey(target.id, nextOptions);
+      if (nextKey === cartKey) return prev;
+
+      const existingSameKey = prev.find((i) => i.cartKey === nextKey);
+      if (existingSameKey) {
+        return prev
+          .filter((i) => i.cartKey !== cartKey)
+          .map((i) =>
+            i.cartKey === nextKey
+              ? { ...i, quantity: i.quantity + target.quantity }
+              : i
+          );
+      }
+
+      return prev.map((i) =>
+        i.cartKey === cartKey
+          ? { ...i, cartKey: nextKey, options: nextOptions }
+          : i
+      );
+    });
+  }, []);
+
   const clearCart = useCallback(() => {
     setItems([]);
   }, []);
@@ -114,9 +144,13 @@ export function CartProvider({ children }) {
   );
 
   const getProductQuantity = useCallback(
-    (productId) =>
+    (productId, temperature = null) =>
       items
-        .filter((i) => i.id === productId)
+        .filter(
+          (i) =>
+            i.id === productId &&
+            (!temperature || (i.options?.temperature || 'Iced') === temperature)
+        )
         .reduce((sum, i) => sum + i.quantity, 0),
     [items]
   );
@@ -130,6 +164,7 @@ export function CartProvider({ children }) {
         guestOrderCodes,
         addItem,
         updateQuantity,
+        updateItemTemperature,
         removeItem,
         clearCart,
         saveGuestOrderCode,

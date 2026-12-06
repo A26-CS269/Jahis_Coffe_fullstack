@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF0E2"/>
+      <stop offset="100%" stop-color="#EAD2B5"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#BFA892" opacity="0.45"/>
+  <path d="M146 72 L158 244 C160 253, 240 253, 242 244 L254 72 Z" fill="#FFFFFF" fill-opacity="0.4" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M156 202 C180 210, 220 194, 244 202 L242 242 C240 250, 160 250, 158 242 Z" fill="#E8D1B5"/>
+  <path d="M151 134 C180 140, 220 128, 249 134 L244 204 C220 196, 180 212, 156 204 Z" fill="#FFFDF8"/>
+  <path d="M149 92 L251 92 L249 136 C220 130, 180 142, 151 136 Z" fill="#8A4F26"/>
+  <ellipse cx="200" cy="92" rx="51" ry="9" fill="#BA7E4D"/>
+  <rect x="170" y="98" width="23" height="23" rx="5" transform="rotate(-12 181 109)" fill="#FFFFFF" opacity="0.34"/>
+  <rect x="206" y="104" width="22" height="22" rx="5" transform="rotate(14 217 115)" fill="#FFFFFF" opacity="0.28"/>
+  
+</svg>

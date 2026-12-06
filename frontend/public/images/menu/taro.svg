@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6F0FA"/>
+      <stop offset="100%" stop-color="#E4D5F2"/>
+    </linearGradient>
+    <linearGradient id="shake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#B58CD8"/>
+      <stop offset="100%" stop-color="#8A5BB4"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="254" rx="64" ry="12" fill="#BFA892" opacity="0.45"/>
+  <path d="M146 78 L158 244 C160 253, 240 253, 242 244 L254 78 Z" fill="url(#shake)" stroke="#FFFFFF" stroke-width="2.5"/>
+  <path d="M148 84 C148 64, 174 52, 200 50 C226 52, 252 64, 252 84 Z" fill="#FFFDF9"/>
+  <path d="M168 62 C180 42, 220 42, 232 62" fill="#FFFDF9"/>
+  <circle cx="200" cy="44" r="10" fill="#FFFDF9"/>
+  <path d="M164 72 C178 86, 192 66, 204 82 C216 94, 226 70, 238 80" stroke="#6C3E96" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M222 80 L246 28" stroke="#F5B027" stroke-width="8" stroke-linecap="round"/>
+  
+</svg>

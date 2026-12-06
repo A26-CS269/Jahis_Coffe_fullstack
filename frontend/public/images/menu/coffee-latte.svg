@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="400" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF3E8"/>
+      <stop offset="100%" stop-color="#EAD5B8"/>
+    </linearGradient>
+    <radialGradient id="foam" cx="0.5" cy="0.45" r="0.5">
+      <stop offset="0%" stop-color="#D8A472"/>
+      <stop offset="70%" stop-color="#AE7442"/>
+      <stop offset="100%" stop-color="#7C4B24"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="300" fill="url(#bg)"/>
+  <ellipse cx="200" cy="242" rx="108" ry="22" fill="#D5BC9B" opacity="0.7"/>
+  <ellipse cx="200" cy="238" rx="94" ry="17" fill="#FAF6F0"/>
+  <path d="M124 114 C124 202, 152 234, 200 234 C248 234, 276 202, 276 114 Z" fill="#FFFFFF"/>
+  <path d="M272 136 C302 136, 305 182, 266 192" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"/>
+  <ellipse cx="200" cy="114" rx="76" ry="20" fill="#FAF6F0"/>
+  <ellipse cx="200" cy="114" rx="68" ry="16" fill="url(#foam)"/>
+  <g fill="#FAF6F0" opacity="0.93">
+          <path d="M200 104 C188 104, 178 108, 175 112 C183 114, 192 111, 200 108 C208 111, 217 114, 225 112 C222 108, 212 104, 200 104 Z"/>
+          <path d="M200 111 C190 111, 182 115, 180 119 C188 120, 194 118, 200 115 C206 118, 212 120, 220 119 C218 115, 210 111, 200 111 Z"/>
+        </g>
+</svg>

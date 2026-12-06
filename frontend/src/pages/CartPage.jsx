@@ -1,9 +1,11 @@
 import {
   Coffee,
+  Flame,
   Minus,
   Plus,
   QrCode,
   ShoppingBag,
+  Snowflake,
   Store,
   Trash2,
 } from 'lucide-react';
@@ -12,9 +14,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { apiRequest, formatRupiah, loadMidtransSnap } from '../services/api.js';
-
-const QUICK_TABLES = ['01', '02', '03', '04', '05', '06', 'Take Away'];
+import { formatRupiah } from '../services/api.js';
+import { QUICK_TABLES, submitOrderAndPay } from '../services/orderCheckout.js';
+import { getDrinkTempMode } from '../utils/drinkOptions.js';
 
 export default function CartPage() {
   const { user } = useAuth();
@@ -23,6 +25,7 @@ export default function CartPage() {
     totalItems,
     totalAmount,
     updateQuantity,
+    updateItemTemperature,
     removeItem,
     clearCart,
     saveGuestOrderCode,
@@ -37,37 +40,6 @@ export default function CartPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  function buildCombinedNotes() {
-    const itemNotes = items
-      .filter((i) => i.options)
-      .map((i) => {
-        const specs = [
-          i.options.temperature,
-          i.options.sugar,
-          i.options.itemNote,
-        ]
-          .filter(Boolean)
-          .join(', ');
-        return `${i.quantity}x ${i.name} (${specs})`;
-      });
-
-    const parts = [];
-    if (itemNotes.length > 0) parts.push(itemNotes.join(' | '));
-    if (notes.trim()) parts.push(notes.trim());
-    return parts.join(' — ').slice(0, 500);
-  }
-
-  function buildAggregatedOrderItems() {
-    const grouped = new Map();
-    for (const item of items) {
-      grouped.set(item.id, (grouped.get(item.id) || 0) + item.quantity);
-    }
-    return Array.from(grouped.entries()).map(([product_id, quantity]) => ({
-      product_id,
-      quantity,
-    }));
-  }
-
   async function handleCheckout(e) {
     e.preventDefault();
     setErrorMsg('');
@@ -79,66 +51,22 @@ export default function CartPage() {
 
     setSubmitting(true);
     try {
-      const orderRes = await apiRequest('/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          customer_name: customerName.trim(),
-          table_number: tableNumber.trim(),
-          notes: buildCombinedNotes(),
-          payment_method: paymentMethod,
-          items: buildAggregatedOrderItems(),
-        }),
-      });
-
-      const createdOrder = orderRes.data;
-      if (createdOrder?.order_code) {
-        saveGuestOrderCode(createdOrder.order_code);
-      }
-
-      // Bersihkan keranjang segera setelah order tercatat agar tidak terjadi duplikasi
-      clearCart();
-
-      if (paymentMethod === 'qris') {
-        try {
-          const snapRes = await apiRequest('/payments/snap', {
-            method: 'POST',
-            body: JSON.stringify({ order_id: createdOrder.id }),
-          });
-
-          const { snap_token, redirect_url } = snapRes.data;
-
-          try {
-            const snap = await loadMidtransSnap();
-            if (snap && snap_token) {
-              snap.pay(snap_token, {
-                onSuccess: () => navigate('/pesanan'),
-                onPending: () => navigate('/pesanan'),
-                onError: () => navigate('/pesanan'),
-                onClose: () => navigate('/pesanan'),
-              });
-              return;
-            }
-          } catch {
-            if (redirect_url) {
-              window.open(redirect_url, '_blank', 'noopener,noreferrer');
-            }
-          }
-        } catch (snapErr) {
-          showToast(
-            snapErr.message ||
-              'Pesanan dibuat, tetapi QRIS gagal dimuat. Silakan coba bayar ulang di halaman Pesanan.',
-            'info'
+      await submitOrderAndPay({
+        customerName,
+        tableNumber,
+        notes,
+        paymentMethod,
+        items,
+        saveGuestOrderCode,
+        onOrderCreated: () => clearCart(),
+        showToast,
+        onNavigateOrders: (feedbackMsg) => {
+          navigate(
+            '/pesanan',
+            feedbackMsg ? { state: { feedback: feedbackMsg } } : undefined
           );
-          navigate('/pesanan', {
-            state: { feedback: snapErr.message },
-          });
-          return;
-        }
-      } else {
-        showToast('Pesanan berhasil dibuat! Silakan selesaikan pembayaran di kasir.');
-      }
-
-      navigate('/pesanan');
+        },
+      });
     } catch (err) {
       setErrorMsg(err.message || 'Gagal memproses pesanan.');
     } finally {
@@ -194,15 +122,6 @@ export default function CartPage() {
             <div className="space-y-3">
               {items.map((item) => {
                 const key = item.cartKey || item.id;
-                const specs = item.options
-                  ? [
-                      item.options.temperature,
-                      item.options.sugar,
-                      item.options.itemNote,
-                    ]
-                      .filter(Boolean)
-                      .join(' • ')
-                  : '';
 
                 return (
                   <div
@@ -225,11 +144,50 @@ export default function CartPage() {
                       <h3 className="truncate text-sm font-extrabold text-espresso-900">
                         {item.name}
                       </h3>
-                      {specs && (
-                        <p className="mt-0.5 truncate text-[11px] font-medium text-coffee-500">
-                          {specs}
-                        </p>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        {getDrinkTempMode(item) === 'both' ? (
+                          <div className="inline-flex rounded-lg bg-cream-100 p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => updateItemTemperature(key, 'Iced')}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                                (item.options?.temperature || 'Iced') === 'Iced'
+                                  ? 'bg-white text-sky-800 shadow-2xs'
+                                  : 'text-coffee-500 hover:text-espresso-900'
+                              }`}
+                            >
+                              <Snowflake className="h-2.5 w-2.5" />
+                              Ice
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateItemTemperature(key, 'Hot')}
+                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
+                                item.options?.temperature === 'Hot'
+                                  ? 'bg-white text-orange-800 shadow-2xs'
+                                  : 'text-coffee-500 hover:text-espresso-900'
+                              }`}
+                            >
+                              <Flame className="h-2.5 w-2.5" />
+                              Hot
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="rounded-md bg-cream-100 px-2 py-0.5 text-[10px] font-bold text-coffee-700">
+                            {getDrinkTempMode(item) === 'hot-only' ? 'Hot' : 'Ice'}
+                          </span>
+                        )}
+                        {item.options?.sugar && (
+                          <span className="text-[11px] font-medium text-coffee-500">
+                            {item.options.sugar}
+                          </span>
+                        )}
+                        {item.options?.itemNote && (
+                          <span className="truncate text-[11px] font-medium text-coffee-500">
+                            • {item.options.itemNote}
+                          </span>
+                        )}
+                      </div>
                       <p className="mt-1 text-xs font-bold text-caramel-600">
                         {formatRupiah(item.price)} × {item.quantity} ={' '}
                         <span className="text-espresso-900">

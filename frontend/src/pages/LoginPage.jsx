@@ -1,5 +1,4 @@
 import {
-  Coffee,
   Eye,
   EyeOff,
   LogOut,
@@ -120,8 +119,12 @@ export default function LoginPage() {
         {/* Left Brand Panel (Desktop) */}
         <div className="hidden flex-col justify-between bg-gradient-to-br from-espresso-950 via-espresso-900 to-caramel-600 p-8 text-white md:col-span-5 md:flex">
           <div>
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-cta text-espresso-900">
-              <Coffee className="h-6 w-6" />
+            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-white p-1.5 shadow-md">
+              <img
+                src="/images/jahis-logo-full.png"
+                alt="JahisCoffee"
+                className="h-full w-full object-contain"
+              />
             </div>
             <h2 className="mt-6 font-display text-2xl leading-snug font-bold">
               Nikmati Pengalaman Pesan Kopi Lebih Cepat
@@ -143,7 +146,7 @@ export default function LoginPage() {
         {/* Right Auth Form */}
         <div className="p-6 sm:p-8 md:col-span-7">
           <h1 className="font-display text-2xl font-bold text-espresso-900">
-            {mode === 'login' ? 'Masuk ke KopiKita' : 'Daftar Akun Baru'}
+            {mode === 'login' ? 'Masuk ke JahisCoffee' : 'Daftar Akun Baru'}
           </h1>
           <p className="mt-1 text-xs text-coffee-500">
             Simpan riwayat pesananmu atau akses panel kasir &amp; barista.

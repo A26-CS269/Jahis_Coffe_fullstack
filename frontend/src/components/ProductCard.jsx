@@ -1,21 +1,51 @@
-import { Coffee, Minus, Plus, Star } from 'lucide-react';
+import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, Star, Zap } from 'lucide-react';
 import { useState } from 'react';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatRupiah } from '../services/api.js';
+import {
+  buildDefaultDrinkOptions,
+  getDefaultTemperature,
+  getDrinkTempMode,
+} from '../utils/drinkOptions.js';
 import ProductDetailModal from './ProductDetailModal.jsx';
+import QuickOrderModal from './QuickOrderModal.jsx';
 
 export default function ProductCard({ product }) {
-  const { addItem, updateQuantity, getProductQuantity } = useCart();
+  const { items, addItem, updateQuantity, getProductQuantity } = useCart();
   const { showToast } = useToast();
   const [showDetail, setShowDetail] = useState(false);
+  const [showQuickOrder, setShowQuickOrder] = useState(false);
 
-  const qtyInCart = getProductQuantity(product.id);
+  const tempMode = getDrinkTempMode(product);
+  const [selectedTemp, setSelectedTemp] = useState(() =>
+    getDefaultTemperature(product)
+  );
+
+  const totalQtyInCart = getProductQuantity(product.id);
+  const activeTemp = tempMode === 'both' ? selectedTemp : getDefaultTemperature(product);
+  const matchingLine = items.find(
+    (i) =>
+      i.id === product.id &&
+      (i.options?.temperature || 'Iced') === activeTemp
+  );
+  const activeTempQty = getProductQuantity(product.id, activeTemp);
 
   function handleQuickAdd(e) {
     e.stopPropagation();
-    addItem(product, 1);
-    showToast(`${product.name} ditambahkan ke keranjang`);
+    const options = buildDefaultDrinkOptions(product, activeTemp);
+    addItem(product, 1, options);
+    const label = options.temperature === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
+    showToast(`${product.name} • ${label} ditambahkan ke keranjang`);
+  }
+
+  function handleDecrement(e) {
+    e.stopPropagation();
+    if (matchingLine) {
+      updateQuantity(matchingLine.cartKey, -1);
+    } else {
+      updateQuantity(product.id, -1);
+    }
   }
 
   return (
@@ -45,17 +75,30 @@ export default function ProductCard({ product }) {
               </span>
             )}
 
-            {qtyInCart > 0 && (
+            {totalQtyInCart > 0 && (
               <span className="absolute top-2 right-2 rounded-full bg-amber-cta px-2 py-0.5 text-[11px] font-extrabold text-espresso-900 shadow">
-                {qtyInCart}x
+                {totalQtyInCart}x
               </span>
             )}
           </button>
 
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-block rounded-md bg-cream-100 px-2 py-0.5 text-[10px] font-semibold text-coffee-700">
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="inline-block truncate rounded-md bg-cream-100 px-2 py-0.5 text-[10px] font-semibold text-coffee-700">
               {product.category_name}
             </span>
+
+            {tempMode === 'hot-only' && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-orange-50 px-1.5 py-0.5 text-[10px] font-bold text-orange-800">
+                <Flame className="h-2.5 w-2.5" />
+                Hot
+              </span>
+            )}
+            {tempMode === 'ice-only' && (
+              <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-800">
+                <Snowflake className="h-2.5 w-2.5" />
+                Ice
+              </span>
+            )}
           </div>
 
           <button
@@ -74,50 +117,122 @@ export default function ProductCard({ product }) {
           </button>
         </div>
 
-        <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-cream-100 pt-2.5">
-          <span className="whitespace-nowrap text-[13px] font-extrabold text-espresso-900 sm:text-sm">
-            {formatRupiah(product.price)}
-          </span>
-
-          {qtyInCart > 0 ? (
-            <div className="flex shrink-0 items-center gap-1 rounded-xl bg-cream-100 p-0.5 sm:gap-1.5">
+        <div className="mt-2.5 space-y-2 border-t border-cream-100 pt-2.5">
+          {/* Pilihan Ice / Hot langsung di kartu untuk menu yang tersedia keduanya */}
+          {tempMode === 'both' && (
+            <div className="grid grid-cols-2 gap-1 rounded-xl bg-cream-100/80 p-0.5">
               <button
                 type="button"
-                onClick={() => updateQuantity(product.id, -1)}
-                aria-label={`Kurangi ${product.name}`}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-white text-espresso-900 shadow-2xs transition hover:bg-cream-200"
+                onClick={() => setSelectedTemp('Iced')}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg py-1 text-[10px] font-bold transition ${
+                  selectedTemp === 'Iced'
+                    ? 'bg-white text-sky-800 shadow-2xs ring-1 ring-sky-200'
+                    : 'text-coffee-500 hover:text-espresso-900'
+                }`}
               >
-                <Minus className="h-3.5 w-3.5" />
+                <Snowflake className="h-3 w-3" />
+                Ice
               </button>
-              <span className="min-w-4 text-center text-xs font-extrabold text-espresso-900">
-                {qtyInCart}
-              </span>
               <button
                 type="button"
-                onClick={handleQuickAdd}
-                aria-label={`Tambah ${product.name}`}
-                className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg bg-espresso-900 text-white transition hover:bg-coffee-700"
+                onClick={() => setSelectedTemp('Hot')}
+                className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg py-1 text-[10px] font-bold transition ${
+                  selectedTemp === 'Hot'
+                    ? 'bg-white text-orange-800 shadow-2xs ring-1 ring-orange-200'
+                    : 'text-coffee-500 hover:text-espresso-900'
+                }`}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Flame className="h-3 w-3" />
+                Hot
               </button>
             </div>
-          ) : (
+          )}
+
+          <div className="flex items-center justify-between gap-1.5">
+            <span className="whitespace-nowrap text-[13px] font-extrabold text-espresso-900 sm:text-sm">
+              {formatRupiah(product.price)}
+            </span>
+
+            {activeTempQty > 0 && (
+              <div className="flex shrink-0 items-center gap-1 rounded-xl bg-cream-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={handleDecrement}
+                  aria-label={`Kurangi ${product.name}`}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-white text-espresso-900 shadow-2xs transition hover:bg-cream-200"
+                >
+                  <Minus className="h-3 w-3" />
+                </button>
+                <span className="min-w-4 text-center text-[11px] font-extrabold text-espresso-900">
+                  {activeTempQty}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleQuickAdd}
+                  aria-label={`Tambah ${product.name}`}
+                  className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg bg-espresso-900 text-white transition hover:bg-coffee-700"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
               onClick={handleQuickAdd}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-xl bg-espresso-900 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-coffee-700 active:scale-95 sm:px-3 sm:text-xs"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-cream-100 px-2 py-2 text-[11px] font-bold text-espresso-900 transition hover:bg-cream-200 active:scale-95"
             >
-              <Plus className="h-3.5 w-3.5" />
-              Tambah
+              <ShoppingBag className="h-3 w-3 shrink-0" />
+              <span>+ Keranjang</span>
             </button>
-          )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowQuickOrder(true);
+              }}
+              className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-amber-cta px-2 py-2 text-[11px] font-extrabold text-espresso-900 shadow-2xs transition hover:bg-amber-hover active:scale-95"
+            >
+              <Zap className="h-3 w-3 shrink-0" />
+              <span>Pesan</span>
+            </button>
+          </div>
         </div>
       </article>
 
       {showDetail && (
         <ProductDetailModal
           product={product}
+          initialTemperature={activeTemp}
           onClose={() => setShowDetail(false)}
+          onDirectOrder={(opts) => {
+            setShowDetail(false);
+            setSelectedTemp(opts.temperature);
+            setShowQuickOrder(opts);
+          }}
+        />
+      )}
+
+      {showQuickOrder && (
+        <QuickOrderModal
+          product={product}
+          initialTemperature={
+            typeof showQuickOrder === 'object'
+              ? showQuickOrder.temperature
+              : activeTemp
+          }
+          initialSugar={
+            typeof showQuickOrder === 'object' ? showQuickOrder.sugar : undefined
+          }
+          initialQuantity={
+            typeof showQuickOrder === 'object' ? showQuickOrder.quantity : 1
+          }
+          initialNote={
+            typeof showQuickOrder === 'object' ? showQuickOrder.itemNote : ''
+          }
+          onClose={() => setShowQuickOrder(false)}
         />
       )}
     </>

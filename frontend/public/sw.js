@@ -1,12 +1,14 @@
-const STATIC_CACHE = 'kopikita-static-v2';
+const STATIC_CACHE = 'jahiscoffee-static-v3';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE_ASSETS = [
   '/',
   '/offline.html',
   '/manifest.webmanifest',
-  '/icons/icon-192.svg',
-  '/icons/icon-512.svg',
+  '/images/jahis-logo-mark.png',
+  '/images/jahis-logo-full.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

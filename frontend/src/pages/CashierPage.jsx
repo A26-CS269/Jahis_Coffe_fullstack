@@ -1,16 +1,22 @@
 import {
   AlertCircle,
+  BarChart3,
+  Calendar,
   CheckCircle2,
   ClipboardList,
   Coffee,
+  FileDown,
   RefreshCw,
   Search,
   ShieldCheck,
+  TrendingUp,
+  X,
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useToast } from '../context/ToastContext.jsx';
 import { apiRequest, formatRupiah } from '../services/api.js';
+import { exportRecapToPdf } from '../utils/recapPdf.js';
 
 const STATUS_CONFIG = {
   pending_payment: {
@@ -50,6 +56,32 @@ const FILTER_TABS = [
   { key: 'cancelled', label: 'Batal' },
 ];
 
+const STOCK_FILTERS = [
+  { key: 'all', label: 'Semua' },
+  { key: 'available', label: 'Tersedia' },
+  { key: 'soldout', label: 'Habis' },
+];
+
+function getTodayJakartaDate() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function formatReadableDate(dateStr) {
+  if (!dateStr) return '-';
+  const [y, m, d] = dateStr.split('-').map(Number);
+  if (!y || !m || !d) return dateStr;
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
 export default function CashierPage() {
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('orders');
@@ -61,6 +93,19 @@ export default function CashierPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [updatingProductId, setUpdatingProductId] = useState(null);
+
+  // Stock Search & Filter
+  const [stockSearch, setStockSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState('all');
+
+  // Sales Recap State
+  const [recapDate, setRecapDate] = useState(() => getTodayJakartaDate());
+  const [recapMonth, setRecapMonth] = useState(() =>
+    getTodayJakartaDate().slice(0, 7)
+  );
+  const [recapData, setRecapData] = useState(null);
+  const [loadingRecap, setLoadingRecap] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -84,10 +129,35 @@ export default function CashierPage() {
     }
   }, [showToast]);
 
+  const loadRecap = useCallback(
+    async (dateVal = recapDate, monthVal = recapMonth) => {
+      setLoadingRecap(true);
+      try {
+        const params = new URLSearchParams({
+          date: dateVal,
+          month: monthVal,
+        });
+        const res = await apiRequest(`/orders/recap?${params.toString()}`);
+        setRecapData(res.data || null);
+      } catch (err) {
+        showToast(err.message || 'Gagal memuat rekap penjualan.', 'error');
+      } finally {
+        setLoadingRecap(false);
+      }
+    },
+    [recapDate, recapMonth, showToast]
+  );
+
   useEffect(() => {
     loadOrders();
     loadMenuStock();
   }, [loadOrders, loadMenuStock]);
+
+  useEffect(() => {
+    if (activeTab === 'recap') {
+      loadRecap(recapDate, recapMonth);
+    }
+  }, [activeTab, recapDate, recapMonth, loadRecap]);
 
   // Auto-refresh antrean pesanan setiap 10 detik
   useEffect(() => {
@@ -116,10 +186,13 @@ export default function CashierPage() {
   async function handleToggleAvailability(product) {
     setUpdatingProductId(product.id);
     try {
-      const res = await apiRequest(`/menu/products/${product.id}/availability`, {
-        method: 'PATCH',
-        body: JSON.stringify({ is_available: !product.is_available }),
-      });
+      const res = await apiRequest(
+        `/menu/products/${product.id}/availability`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ is_available: !product.is_available }),
+        }
+      );
       setProducts((prev) =>
         prev.map((p) =>
           p.id === product.id
@@ -132,6 +205,22 @@ export default function CashierPage() {
       showToast(err.message || 'Gagal mengubah ketersediaan menu', 'error');
     } finally {
       setUpdatingProductId(null);
+    }
+  }
+
+  async function handleExportPdf() {
+    if (!recapData) {
+      showToast('Data rekap belum tersedia.', 'error');
+      return;
+    }
+    setExportingPdf(true);
+    try {
+      const fileName = await exportRecapToPdf(recapData);
+      showToast(`PDF laporan berhasil diunduh: ${fileName}`);
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat file PDF laporan.', 'error');
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -163,6 +252,30 @@ export default function CashierPage() {
     });
   }, [orders, statusFilter, searchQuery]);
 
+  const stockCounts = useMemo(() => {
+    const available = products.filter((p) => p.is_available).length;
+    return {
+      all: products.length,
+      available,
+      soldout: products.length - available,
+    };
+  }, [products]);
+
+  const filteredProducts = useMemo(() => {
+    const q = stockSearch.trim().toLowerCase();
+    return products.filter((product) => {
+      const matchStatus =
+        stockFilter === 'all' ||
+        (stockFilter === 'available' && product.is_available) ||
+        (stockFilter === 'soldout' && !product.is_available);
+      const matchSearch =
+        !q ||
+        product.name.toLowerCase().includes(q) ||
+        (product.category_name || '').toLowerCase().includes(q);
+      return matchStatus && matchSearch;
+    });
+  }, [products, stockSearch, stockFilter]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -181,7 +294,7 @@ export default function CashierPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-xl bg-white p-1 ring-1 ring-cream-200">
             <button
               type="button"
@@ -207,6 +320,18 @@ export default function CashierPage() {
               <Coffee className="h-3.5 w-3.5" />
               Stok Menu
             </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('recap')}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                activeTab === 'recap'
+                  ? 'bg-espresso-900 text-white'
+                  : 'text-coffee-700 hover:bg-cream-100'
+              }`}
+            >
+              <BarChart3 className="h-3.5 w-3.5" />
+              Rekap Penjualan
+            </button>
           </div>
 
           <button
@@ -214,10 +339,15 @@ export default function CashierPage() {
             onClick={() => {
               loadOrders();
               loadMenuStock();
+              if (activeTab === 'recap') loadRecap(recapDate, recapMonth);
             }}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-espresso-900 ring-1 ring-cream-200 hover:bg-cream-100"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${
+                loading || loadingRecap ? 'animate-spin' : ''
+              }`}
+            />
             Refresh
           </button>
         </div>
@@ -244,7 +374,9 @@ export default function CashierPage() {
           </p>
         </div>
         <div className="rounded-2xl bg-espresso-900 p-4 text-white shadow-sm">
-          <p className="text-[11px] font-bold text-cream-200">Omzet Terkonfirmasi</p>
+          <p className="text-[11px] font-bold text-cream-200">
+            Omzet Antrean Valid
+          </p>
           <p className="mt-1 text-xl font-extrabold text-amber-cta sm:text-2xl">
             {formatRupiah(stats.revenue)}
           </p>
@@ -258,9 +390,9 @@ export default function CashierPage() {
         </div>
       )}
 
-      {activeTab === 'orders' ? (
+      {/* TAB 1: ANTREAN PESANAN */}
+      {activeTab === 'orders' && (
         <div className="space-y-4">
-          {/* Filter + Search */}
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
               {FILTER_TABS.map((tab) => (
@@ -286,8 +418,18 @@ export default function CashierPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari kode, nama, atau meja..."
-                className="w-full rounded-xl bg-white py-2 pr-3 pl-8 text-xs text-espresso-900 ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+                className="w-full rounded-xl bg-white py-2 pr-8 pl-8 text-xs text-espresso-900 ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-coffee-500 hover:text-espresso-900"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -302,9 +444,11 @@ export default function CashierPage() {
                   label: order.status,
                   badge: 'bg-cream-100 text-espresso-900',
                 };
-                const canCancel = ['pending_payment', 'preparing', 'ready'].includes(
-                  order.status
-                );
+                const canCancel = [
+                  'pending_payment',
+                  'preparing',
+                  'ready',
+                ].includes(order.status);
                 const isUpdating = updatingOrderId === order.id;
 
                 return (
@@ -350,7 +494,9 @@ export default function CashierPage() {
 
                     <div className="mt-4 border-t border-cream-100 pt-3">
                       <div className="mb-3 flex items-center justify-between">
-                        <span className="text-[11px] text-coffee-500">Total</span>
+                        <span className="text-[11px] text-coffee-500">
+                          Total
+                        </span>
                         <span className="text-sm font-extrabold text-espresso-900">
                           {formatRupiah(order.total_amount)}
                         </span>
@@ -389,63 +535,352 @@ export default function CashierPage() {
             </div>
           )}
         </div>
-      ) : (
-        /* Stok Menu Tab */
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => {
-            const toggling = updatingProductId === product.id;
-            return (
-              <div
-                key={product.id}
-                className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3.5 shadow-2xs ring-1 ring-cream-200"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-cream-100">
-                    {product.image_url ? (
-                      <img
-                        src={product.image_url}
-                        alt={product.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <Coffee className="m-3 h-6 w-6 text-caramel-500" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-extrabold text-espresso-900">
-                      {product.name}
-                    </p>
-                    <p className="text-[11px] text-coffee-500">
-                      {formatRupiah(product.price)} • {product.category_name}
-                    </p>
-                  </div>
-                </div>
+      )}
 
+      {/* TAB 2: STOK MENU DENGAN SEARCH & FILTER */}
+      {activeTab === 'menu' && (
+        <div className="space-y-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="flex flex-wrap gap-1.5">
+              {STOCK_FILTERS.map((f) => (
                 <button
+                  key={f.key}
                   type="button"
-                  disabled={toggling}
-                  onClick={() => handleToggleAvailability(product)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-extrabold transition disabled:opacity-60 ${
-                    product.is_available
-                      ? 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
-                      : 'bg-red-100 text-red-800 hover:bg-red-200'
+                  onClick={() => setStockFilter(f.key)}
+                  className={`cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                    stockFilter === f.key
+                      ? 'bg-espresso-900 text-white'
+                      : 'bg-white text-coffee-700 ring-1 ring-cream-200 hover:bg-cream-100'
                   }`}
                 >
-                  {product.is_available ? (
-                    <>
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Tersedia
-                    </>
-                  ) : (
-                    <>
-                      <XCircle className="h-3.5 w-3.5" />
-                      Habis
-                    </>
-                  )}
+                  {f.label} ({stockCounts[f.key]})
                 </button>
+              ))}
+            </div>
+
+            <div className="relative w-full md:w-72">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-coffee-500" />
+              <input
+                type="text"
+                value={stockSearch}
+                onChange={(e) => setStockSearch(e.target.value)}
+                placeholder="Cari menu yang habis/tersedia..."
+                className="w-full rounded-xl bg-white py-2.5 pr-9 pl-10 text-xs font-medium text-espresso-900 shadow-2xs ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+              />
+              {stockSearch && (
+                <button
+                  type="button"
+                  onClick={() => setStockSearch('')}
+                  aria-label="Hapus pencarian stok"
+                  className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer text-coffee-500 hover:text-espresso-900"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {filteredProducts.length === 0 ? (
+            <div className="rounded-2xl bg-white p-10 text-center text-xs text-coffee-500 ring-1 ring-cream-200">
+              Menu yang dicari tidak ditemukan.
+            </div>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredProducts.map((product) => {
+                const toggling = updatingProductId === product.id;
+                return (
+                  <div
+                    key={product.id}
+                    className={`flex items-center justify-between gap-3 rounded-2xl bg-white p-3.5 shadow-2xs ring-1 transition ${
+                      product.is_available
+                        ? 'ring-cream-200'
+                        : 'bg-red-50/30 ring-red-200'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-cream-100">
+                        {product.image_url ? (
+                          <img
+                            src={product.image_url}
+                            alt={product.name}
+                            className={`h-full w-full object-cover ${
+                              product.is_available ? '' : 'opacity-55 grayscale'
+                            }`}
+                          />
+                        ) : (
+                          <Coffee className="m-3 h-6 w-6 text-caramel-500" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-extrabold text-espresso-900">
+                          {product.name}
+                        </p>
+                        <p className="text-[11px] text-coffee-500">
+                          {formatRupiah(product.price)} • {product.category_name}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={toggling}
+                      onClick={() => handleToggleAvailability(product)}
+                      className={`inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-extrabold transition disabled:opacity-60 ${
+                        product.is_available
+                          ? 'bg-emerald-100 text-emerald-900 hover:bg-emerald-200'
+                          : 'bg-red-100 text-red-800 hover:bg-red-200'
+                      }`}
+                    >
+                      {product.is_available ? (
+                        <>
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Tersedia
+                        </>
+                      ) : (
+                        <>
+                          <XCircle className="h-3.5 w-3.5" />
+                          Habis
+                        </>
+                      )}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: REKAP PENJUALAN & EXPORT PDF */}
+      {activeTab === 'recap' && (
+        <div className="space-y-5">
+          {/* Controls Bar: Date, Month & Export PDF */}
+          <div className="flex flex-col gap-3 rounded-2xl bg-white p-4 shadow-2xs ring-1 ring-cream-200 sm:flex-row sm:items-end sm:justify-between">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-coffee-700">
+                  <Calendar className="h-3.5 w-3.5 text-caramel-600" />
+                  Tanggal Harian
+                </label>
+                <input
+                  type="date"
+                  value={recapDate}
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    if (!nextDate) return;
+                    setRecapDate(nextDate);
+                    setRecapMonth(nextDate.slice(0, 7));
+                  }}
+                  className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs font-bold text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+                />
               </div>
-            );
-          })}
+
+              <div>
+                <label className="mb-1 flex items-center gap-1.5 text-[11px] font-bold text-coffee-700">
+                  <TrendingUp className="h-3.5 w-3.5 text-caramel-600" />
+                  Bulan Laporan
+                </label>
+                <input
+                  type="month"
+                  value={recapMonth}
+                  onChange={(e) => {
+                    if (e.target.value) setRecapMonth(e.target.value);
+                  }}
+                  className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs font-bold text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={exportingPdf || loadingRecap || !recapData}
+              onClick={handleExportPdf}
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-cta px-4 py-2.5 text-xs font-extrabold text-espresso-900 shadow-xs transition hover:bg-amber-hover disabled:opacity-60"
+            >
+              <FileDown className="h-4 w-4" />
+              {exportingPdf ? 'Membuat PDF...' : 'Download Laporan PDF'}
+            </button>
+          </div>
+
+          {loadingRecap && !recapData ? (
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="h-44 animate-pulse rounded-2xl bg-cream-100" />
+              <div className="h-44 animate-pulse rounded-2xl bg-cream-100" />
+            </div>
+          ) : recapData ? (
+            <>
+              {/* Ringkasan Hari Ini vs Bulan Ini */}
+              <div className="grid gap-4 md:grid-cols-2">
+                {/* Card Hari Ini */}
+                <div className="rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-amber-cta/20 px-3 py-1 text-[11px] font-extrabold text-espresso-900">
+                      Penjualan Hari Ini ({formatReadableDate(recapData.date)})
+                    </span>
+                    <span className="text-xs font-bold text-coffee-500">
+                      {recapData.today.confirmed_orders} Order Valid
+                    </span>
+                  </div>
+                  <p className="mt-3 font-display text-3xl font-bold text-espresso-900">
+                    {formatRupiah(recapData.today.total_revenue)}
+                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-cream-100 pt-3 text-xs">
+                    <div className="rounded-xl bg-cream-50 p-2.5">
+                      <p className="text-[11px] text-coffee-500">Via QRIS</p>
+                      <p className="mt-0.5 font-extrabold text-espresso-900">
+                        {formatRupiah(recapData.today.qris_revenue)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-cream-50 p-2.5">
+                      <p className="text-[11px] text-coffee-500">Via Kasir</p>
+                      <p className="mt-0.5 font-extrabold text-espresso-900">
+                        {formatRupiah(recapData.today.cashier_revenue)}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[11px] text-coffee-500">
+                    Selesai: <strong>{recapData.today.completed_orders}</strong>{' '}
+                    • Pending Bayar:{' '}
+                    <strong>{recapData.today.pending_orders}</strong> • Batal:{' '}
+                    <strong>{recapData.today.cancelled_orders}</strong>
+                  </p>
+                </div>
+
+                {/* Card Bulan Ini */}
+                <div className="rounded-2xl bg-espresso-900 p-5 text-white shadow-md">
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-extrabold text-amber-cta">
+                      Penjualan Bulan ({recapData.month})
+                    </span>
+                    <span className="text-xs font-bold text-cream-200">
+                      {recapData.month_summary.confirmed_orders} Order Valid
+                    </span>
+                  </div>
+                  <p className="mt-3 font-display text-3xl font-bold text-amber-cta">
+                    {formatRupiah(recapData.month_summary.total_revenue)}
+                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-3 text-xs">
+                    <div className="rounded-xl bg-white/10 p-2.5">
+                      <p className="text-[11px] text-cream-200">Via QRIS</p>
+                      <p className="mt-0.5 font-extrabold text-white">
+                        {formatRupiah(recapData.month_summary.qris_revenue)}
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/10 p-2.5">
+                      <p className="text-[11px] text-cream-200">Via Kasir</p>
+                      <p className="mt-0.5 font-extrabold text-white">
+                        {formatRupiah(recapData.month_summary.cashier_revenue)}
+                      </p>
+                    </div>
+                  </div>
+                  <p className="mt-3 text-[11px] text-cream-200">
+                    Selesai:{' '}
+                    <strong>{recapData.month_summary.completed_orders}</strong>{' '}
+                    • Pending Bayar:{' '}
+                    <strong>{recapData.month_summary.pending_orders}</strong> •
+                    Batal:{' '}
+                    <strong>{recapData.month_summary.cancelled_orders}</strong>
+                  </p>
+                </div>
+              </div>
+
+              {/* Menu Terlaris & Rekap Harian */}
+              <div className="grid gap-4 lg:grid-cols-12">
+                {/* Menu Terlaris */}
+                <div className="rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200 lg:col-span-5">
+                  <h2 className="text-sm font-extrabold text-espresso-900">
+                    Menu Terlaris Bulan Ini
+                  </h2>
+                  {(recapData.top_products_month || []).length === 0 ? (
+                    <p className="mt-4 text-xs text-coffee-500">
+                      Belum ada penjualan bulan ini.
+                    </p>
+                  ) : (
+                    <ul className="mt-3 divide-y divide-cream-100 text-xs">
+                      {recapData.top_products_month.map((item, idx) => (
+                        <li
+                          key={item.product_name}
+                          className="flex items-center justify-between py-2.5"
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-cream-100 text-[11px] font-extrabold text-espresso-900">
+                              {idx + 1}
+                            </span>
+                            <div>
+                              <p className="font-bold text-espresso-900">
+                                {item.product_name}
+                              </p>
+                              <p className="text-[11px] text-coffee-500">
+                                {item.qty_sold} cup terjual
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-extrabold text-caramel-600">
+                            {formatRupiah(item.revenue)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Rekap Harian Bulan Ini */}
+                <div className="rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200 lg:col-span-7">
+                  <h2 className="text-sm font-extrabold text-espresso-900">
+                    Rincian Pendapatan Harian ({recapData.month})
+                  </h2>
+                  {(recapData.daily_breakdown || []).length === 0 ? (
+                    <p className="mt-4 text-xs text-coffee-500">
+                      Belum ada transaksi terkonfirmasi pada bulan ini.
+                    </p>
+                  ) : (
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-cream-200 text-[11px] text-coffee-500">
+                            <th className="py-2 pr-3 font-bold">Tanggal</th>
+                            <th className="py-2 px-3 text-center font-bold">
+                              Order
+                            </th>
+                            <th className="py-2 px-3 text-right font-bold">
+                              QRIS
+                            </th>
+                            <th className="py-2 px-3 text-right font-bold">
+                              Kasir
+                            </th>
+                            <th className="py-2 pl-3 text-right font-bold">
+                              Total
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-cream-100">
+                          {recapData.daily_breakdown.map((d) => (
+                            <tr key={d.date}>
+                              <td className="py-2.5 pr-3 font-bold text-espresso-900">
+                                {formatReadableDate(d.date)}
+                              </td>
+                              <td className="py-2.5 px-3 text-center text-coffee-700">
+                                {d.orders_count}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-coffee-700">
+                                {formatRupiah(d.qris_revenue)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-coffee-700">
+                                {formatRupiah(d.cashier_revenue)}
+                              </td>
+                              <td className="py-2.5 pl-3 text-right font-extrabold text-espresso-900">
+                                {formatRupiah(d.total_revenue)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </>
+          ) : null}
         </div>
       )}
     </div>
