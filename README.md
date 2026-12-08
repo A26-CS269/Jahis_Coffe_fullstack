@@ -1,13 +1,13 @@
-# KopiKita — Cafe Ordering & QRIS Payment Web App
+# JahisCoffee — Cafe Ordering & QRIS Payment Web App
 
-Aplikasi pemesanan kafe **KopiKita** berbasis *Single Page Application* (SPA) yang responsif untuk desktop dan mobile, dukungan Progressive Web App (PWA), backend REST API dengan PostgreSQL, serta integrasi pembayaran instan **Midtrans Snap (QRIS)**.
+Aplikasi pemesanan kafe **JahisCoffee** berbasis *Single Page Application* (SPA) yang responsif untuk desktop dan mobile, dukungan Progressive Web App (PWA), backend REST API dengan PostgreSQL, serta integrasi pembayaran instan **Midtrans Snap (QRIS)**.
 
 ## Arsitektur & Tech Stack
 
 ### Frontend
 - **React 19**: Hooks modern, `React.Suspense`, dan `React.lazy` untuk pemuatan awal yang ringan.
 - **Vite 8**: Bundler ES Modules dengan HMR instan.
-- **Tailwind CSS v4**: `@tailwindcss/vite` dengan `@theme` custom palette KopiKita (Dark Espresso, Warm Cream, Dark Coffee Brown, Caramel, Golden Amber).
+- **Tailwind CSS v4**: `@tailwindcss/vite` dengan `@theme` custom palette JahisCoffee (Dark Espresso, Warm Cream, Dark Coffee Brown, Caramel, Golden Amber).
 - **React Router v7**: Navigasi SPA dengan proteksi rute berbasis peran (`customer`, `cashier`, `admin`) dan *automatic session recovery*.
 - **Lucide React**: Ikon SVG ringan dan konsisten.
 - **PWA & Offline**: `manifest.webmanifest`, `sw.js` (caching aset statis + fallback `offline.html`; **endpoint finansial/API `/api/*` secara ketat tidak pernah di-cache**).

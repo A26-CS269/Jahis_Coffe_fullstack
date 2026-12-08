@@ -10,3 +10,7 @@ export const loginSchema = Joi.object({
   email: Joi.string().trim().email().required(),
   password: Joi.string().min(1).max(128).required(),
 });
+
+export const googleLoginSchema = Joi.object({
+  credential: Joi.string().trim().min(20).required(),
+});

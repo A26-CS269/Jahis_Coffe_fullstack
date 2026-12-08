@@ -57,6 +57,18 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const loginGoogle = useCallback(async (credential) => {
+    const res = await apiRequest('/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    });
+    if (res.data?.token) {
+      localStorage.setItem('kopikita_token', res.data.token);
+    }
+    setUser(res.data?.user || null);
+    return res.data?.user;
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -64,6 +76,7 @@ export function AuthProvider({ children }) {
         recovering,
         login,
         register,
+        loginGoogle,
         logout,
         recoverSession,
         isStaff: user ? ['cashier', 'admin'].includes(user.role) : false,

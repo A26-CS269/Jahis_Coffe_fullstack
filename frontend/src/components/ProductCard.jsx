@@ -1,5 +1,7 @@
 import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, Star, Zap } from 'lucide-react';
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatRupiah } from '../services/api.js';
@@ -8,15 +10,20 @@ import {
   getDefaultTemperature,
   getDrinkTempMode,
 } from '../utils/drinkOptions.js';
+import { getProductImageUrl } from '../utils/menuImages.js';
 import ProductDetailModal from './ProductDetailModal.jsx';
 import QuickOrderModal from './QuickOrderModal.jsx';
 
 export default function ProductCard({ product }) {
+  const { user, recovering } = useAuth();
   const { items, addItem, updateQuantity, getProductQuantity } = useCart();
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [showDetail, setShowDetail] = useState(false);
   const [showQuickOrder, setShowQuickOrder] = useState(false);
 
+  const imageUrl = getProductImageUrl(product);
   const tempMode = getDrinkTempMode(product);
   const [selectedTemp, setSelectedTemp] = useState(() =>
     getDefaultTemperature(product)
@@ -31,8 +38,18 @@ export default function ProductCard({ product }) {
   );
   const activeTempQty = getProductQuantity(product.id, activeTemp);
 
+  function ensureLoggedIn() {
+    if (!recovering && !user) {
+      showToast('Masuk atau daftar akun dulu untuk mulai memesan.', 'info');
+      navigate('/masuk', { state: { from: location.pathname } });
+      return false;
+    }
+    return true;
+  }
+
   function handleQuickAdd(e) {
     e.stopPropagation();
+    if (!ensureLoggedIn()) return;
     const options = buildDefaultDrinkOptions(product, activeTemp);
     addItem(product, 1, options);
     const label = options.temperature === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
@@ -57,9 +74,9 @@ export default function ProductCard({ product }) {
             onClick={() => setShowDetail(true)}
             className="relative mb-3 flex aspect-[4/3] w-full cursor-pointer items-center justify-center overflow-hidden rounded-xl bg-cream-100 text-left"
           >
-            {product.image_url ? (
+            {imageUrl ? (
               <img
-                src={product.image_url}
+                src={imageUrl}
                 alt={product.name}
                 loading="lazy"
                 className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
@@ -191,6 +208,7 @@ export default function ProductCard({ product }) {
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
+                if (!ensureLoggedIn()) return;
                 setShowQuickOrder(true);
               }}
               className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-amber-cta px-2 py-2 text-[11px] font-extrabold text-espresso-900 shadow-2xs transition hover:bg-amber-hover active:scale-95"
@@ -208,6 +226,7 @@ export default function ProductCard({ product }) {
           initialTemperature={activeTemp}
           onClose={() => setShowDetail(false)}
           onDirectOrder={(opts) => {
+            if (!ensureLoggedIn()) return;
             setShowDetail(false);
             setSelectedTemp(opts.temperature);
             setShowQuickOrder(opts);

@@ -9,6 +9,7 @@ import { ToastProvider } from './context/ToastContext.jsx';
 
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
 const MenuPage = lazy(() => import('./pages/MenuPage.jsx'));
+const AboutPage = lazy(() => import('./pages/AboutPage.jsx'));
 const CartPage = lazy(() => import('./pages/CartPage.jsx'));
 const OrdersPage = lazy(() => import('./pages/OrdersPage.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
@@ -25,8 +26,23 @@ export default function App() {
                 <Route element={<Layout />}>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/menu" element={<MenuPage />} />
-                  <Route path="/keranjang" element={<CartPage />} />
-                  <Route path="/pesanan" element={<OrdersPage />} />
+                  <Route path="/tentang" element={<AboutPage />} />
+                  <Route
+                    path="/keranjang"
+                    element={
+                      <ProtectedRoute>
+                        <CartPage />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/pesanan"
+                    element={
+                      <ProtectedRoute>
+                        <OrdersPage />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route path="/masuk" element={<LoginPage />} />
                   <Route
                     path="/kasir"

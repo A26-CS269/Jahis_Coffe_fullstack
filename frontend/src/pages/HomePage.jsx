@@ -2,9 +2,10 @@ import {
   ArrowRight,
   Clock,
   Coffee,
+  Info,
   QrCode,
   Sparkles,
-  UtensilsCrossed,
+  Store,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,22 +13,23 @@ import ProductCard from '../components/ProductCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from '../data/fallbackMenu.js';
 import { apiRequest } from '../services/api.js';
+import { getHeroImageUrl } from '../utils/menuImages.js';
 
 const STEPS = [
   {
     icon: Coffee,
-    title: '1. Pilih Menu Favorit',
-    desc: 'Atur suhu Iced/Hot & takaran gula sesuai selera.',
+    title: '1. Login & Pilih Menu',
+    desc: 'Masuk akun agar pesanan aman, lalu atur Ice/Hot & takaran gula.',
   },
   {
     icon: QrCode,
-    title: '2. Bayar QRIS / Kasir',
-    desc: 'Scan QRIS instan dari meja atau bayar langsung di kasir.',
+    title: '2. Bayar QRIS Otomatis',
+    desc: 'Pesan mandiri bayar pakai QRIS. Mau bayar Cash? Langsung di kasir.',
   },
   {
     icon: Clock,
-    title: '3. Pantau Real-Time',
-    desc: 'Lihat progres seduhan barista hingga siap disajikan.',
+    title: '3. Pantau & Ambil Mandiri',
+    desc: 'Cek status kopi di HP — kalau sudah jadi, tinggal ambil di bar.',
   },
 ];
 
@@ -36,6 +38,7 @@ export default function HomePage() {
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [products, setProducts] = useState(FALLBACK_PRODUCTS);
   const [activeCategory, setActiveCategory] = useState('semua');
+  const heroImageUrl = getHeroImageUrl();
 
   useEffect(() => {
     let mounted = true;
@@ -85,8 +88,8 @@ export default function HomePage() {
 
             <p className="max-w-xl text-xs leading-relaxed text-cream-100/90 sm:text-sm">
               Setiap tegukan, langkah kebaikan. Bersama menebar manfaat,
-              menerangi jalan sesama. Pesan langsung dari meja, bayar praktis
-              lewat QRIS atau di kasir.
+              menerangi jalan sesama. Pesan mandiri pakai QRIS otomatis atau
+              bayar cash langsung di kasir — pantau status dan ambil di bar.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -98,11 +101,11 @@ export default function HomePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                to="/pesanan"
+                to="/tentang"
                 className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur-xs transition hover:bg-white/20 sm:text-sm"
               >
-                <UtensilsCrossed className="h-4 w-4 text-amber-cta" />
-                Lacak Pesanan
+                <Info className="h-4 w-4 text-amber-cta" />
+                Tentang Jahis
               </Link>
             </div>
           </div>
@@ -110,7 +113,7 @@ export default function HomePage() {
           <div className="relative hidden lg:col-span-5 lg:block">
             <div className="overflow-hidden rounded-2xl bg-espresso-950/30 ring-1 ring-white/15 shadow-2xl">
               <img
-                src="/images/hero-cafe.svg"
+                src={heroImageUrl}
                 alt="Seduhan Kopi & Matcha JahisCoffee"
                 className="h-64 w-full object-cover"
               />
@@ -139,6 +142,44 @@ export default function HomePage() {
             </div>
           </div>
         ))}
+      </section>
+
+      {/* Mengenal JahisCoffee (untuk Orang Awam) */}
+      <section className="rounded-3xl bg-white p-5 shadow-xs ring-1 ring-cream-200 sm:p-7">
+        <div className="grid items-center gap-5 lg:grid-cols-12">
+          <div className="space-y-2.5 lg:col-span-8">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-caramel-600 uppercase">
+              <Store className="h-3.5 w-3.5" />
+              Baru Kenal JahisCoffee?
+            </p>
+            <h2 className="font-display text-xl font-bold text-espresso-900 sm:text-2xl">
+              Apa Itu JahisCoffee?
+            </h2>
+            <p className="text-xs leading-relaxed text-coffee-700 sm:text-sm">
+              <strong>JahisCoffee</strong> adalah kedai kopi &amp; matcha dengan
+              semangat <strong>&ldquo;Terangi Jalanmu&rdquo;</strong> — menyajikan
+              41 pilihan kopi arabika, matcha Jepang, milkshake, dan squash segar
+              mulai <strong>Rp 9.000</strong>. Tanpa sistem meja ribet: pesan
+              mandiri via QRIS (atau cash langsung di kasir), pantau status di HP,
+              lalu ambil sendiri saat kopimu sudah jadi.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2.5 lg:col-span-4 lg:justify-end">
+            <Link
+              to="/tentang"
+              className="inline-flex items-center gap-2 rounded-xl bg-espresso-900 px-4 py-3 text-xs font-extrabold text-white shadow-xs transition hover:bg-coffee-700"
+            >
+              Kenali JahisCoffee
+              <ArrowRight className="h-4 w-4 text-amber-cta" />
+            </Link>
+            <Link
+              to="/pesanan"
+              className="inline-flex items-center gap-2 rounded-xl bg-cream-100 px-4 py-3 text-xs font-bold text-espresso-900 transition hover:bg-cream-200"
+            >
+              Cek Status Pesanan
+            </Link>
+          </div>
+        </div>
       </section>
 
       {/* Kategori & Produk Favorit */}

@@ -2,35 +2,34 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  Coffee,
   QrCode,
   Receipt,
   RefreshCw,
-  Search,
+  Sparkles,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
-import { useCart } from '../context/CartContext.jsx';
 import { apiRequest, formatRupiah, loadMidtransSnap } from '../services/api.js';
 
 const STATUS_LABELS = {
   pending_payment: {
-    label: 'Menunggu Pembayaran',
+    label: 'Belum Bayar',
     color: 'bg-amber-100 text-amber-900',
     step: 0,
   },
   preparing: {
-    label: 'Sedang Disiapkan',
+    label: 'Sedang Dibuat',
     color: 'bg-blue-100 text-blue-900',
     step: 1,
   },
   ready: {
-    label: 'Siap Disajikan',
+    label: 'Sudah Jadi! Tinggal Ambil',
     color: 'bg-emerald-100 text-emerald-900',
     step: 2,
   },
   completed: {
-    label: 'Selesai',
+    label: 'Sudah Diambil',
     color: 'bg-cream-200 text-coffee-900',
     step: 3,
   },
@@ -41,7 +40,7 @@ const STATUS_LABELS = {
   },
 };
 
-const PROGRESS_STEPS = ['Bayar', 'Disiapkan', 'Siap', 'Selesai'];
+const PROGRESS_STEPS = ['Bayar', 'Dibuat', 'Sudah Jadi', 'Diambil'];
 
 function formatDateTime(iso) {
   if (!iso) return '';
@@ -54,8 +53,6 @@ function formatDateTime(iso) {
 }
 
 export default function OrdersPage() {
-  const { user } = useAuth();
-  const { guestOrderCodes, saveGuestOrderCode } = useCart();
   const location = useLocation();
 
   const [orders, setOrders] = useState([]);
@@ -63,61 +60,59 @@ export default function OrdersPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [syncingId, setSyncingId] = useState(null);
   const [feedback, setFeedback] = useState(location.state?.feedback || '');
-  const [lookupCode, setLookupCode] = useState('');
 
-  const fetchOrders = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) setLoading(true);
-      setErrorMsg('');
-      try {
-        const query =
-          !user && guestOrderCodes.length > 0
-            ? `?codes=${encodeURIComponent(guestOrderCodes.join(','))}`
-            : '';
-        const res = await apiRequest(`/orders${query}`);
-        setOrders(res.data || []);
-      } catch (err) {
-        const msg = err.message || '';
-        const isServerDown =
-          msg.includes('menghubungi server') ||
-          msg.includes('Failed to fetch') ||
-          msg.includes('NetworkError');
-        setErrorMsg(
-          isServerDown
-            ? 'Server backend belum aktif. Jalankan server API untuk memuat dan melacak pesanan secara real-time.'
-            : msg
-        );
-      } finally {
-        if (!silent) setLoading(false);
-      }
-    },
-    [user, guestOrderCodes]
-  );
+  const fetchOrders = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await apiRequest('/orders');
+      setOrders(res.data || []);
+    } catch (err) {
+      const msg = err.message || '';
+      const isServerDown =
+        msg.includes('menghubungi server') ||
+        msg.includes('Failed to fetch') ||
+        msg.includes('NetworkError');
+      setErrorMsg(
+        isServerDown
+          ? 'Server backend belum aktif. Jalankan server API untuk memuat dan memantau status kopi secara real-time.'
+          : msg
+      );
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Auto-refresh setiap 15 detik bila masih ada pesanan aktif
+  // Auto-refresh & auto-sync QRIS setiap 10 detik bila masih ada pesanan aktif
   useEffect(() => {
     const hasActive = orders.some((o) =>
       ['pending_payment', 'preparing', 'ready'].includes(o.status)
     );
     if (!hasActive) return undefined;
-    const timer = window.setInterval(() => {
+
+    const timer = window.setInterval(async () => {
+      const pendingQrisOrders = orders.filter(
+        (o) =>
+          o.payment_method === 'qris' &&
+          o.status === 'pending_payment' &&
+          o.snap_token
+      );
+      if (pendingQrisOrders.length > 0) {
+        await Promise.allSettled(
+          pendingQrisOrders.map((o) =>
+            apiRequest(`/payments/${o.id}/sync`, { method: 'POST' })
+          )
+        );
+      }
       fetchOrders({ silent: true });
-    }, 15000);
+    }, 10000);
+
     return () => window.clearInterval(timer);
   }, [orders, fetchOrders]);
-
-  async function handleLookupSubmit(e) {
-    e.preventDefault();
-    const cleaned = lookupCode.trim().toUpperCase();
-    if (!cleaned) return;
-    saveGuestOrderCode(cleaned);
-    setLookupCode('');
-    setFeedback(`Melacak kode pesanan ${cleaned}...`);
-  }
 
   async function handleFallbackSync(orderId) {
     setSyncingId(orderId);
@@ -149,13 +144,22 @@ export default function OrdersPage() {
         redirectUrl = snapRes.data.redirect_url;
       }
 
+      const syncAndRefresh = async () => {
+        try {
+          await apiRequest(`/payments/${order.id}/sync`, { method: 'POST' });
+        } catch {
+          // Abaikan jika transaksi belum selesai
+        }
+        await fetchOrders({ silent: true });
+      };
+
       const snap = await loadMidtransSnap();
       if (snap && token) {
         snap.pay(token, {
-          onSuccess: () => fetchOrders({ silent: true }),
-          onPending: () => fetchOrders({ silent: true }),
+          onSuccess: syncAndRefresh,
+          onPending: syncAndRefresh,
           onError: () => fetchOrders({ silent: true }),
-          onClose: () => fetchOrders({ silent: true }),
+          onClose: syncAndRefresh,
         });
       } else if (redirectUrl) {
         window.open(redirectUrl, '_blank', 'noopener,noreferrer');
@@ -170,25 +174,19 @@ export default function OrdersPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-[11px] font-bold tracking-wider text-caramel-600 uppercase">
-            Riwayat &amp; Status Real-Time
+            Pantau Status Kopi • Ambil Mandiri
           </p>
           <h1 className="font-display text-2xl font-bold text-espresso-900 sm:text-3xl">
             Pesanan Saya
           </h1>
+          <p className="mt-1 text-xs text-coffee-500">
+            Lihat progres pesananmu di sini. Jika status sudah{' '}
+            <strong className="text-emerald-700">Sudah Jadi!</strong>, silakan
+            langsung ambil di counter bar.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <form onSubmit={handleLookupSubmit} className="relative flex-1 sm:w-56">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-coffee-500" />
-            <input
-              type="text"
-              value={lookupCode}
-              onChange={(e) => setLookupCode(e.target.value)}
-              placeholder="Lacak kode KK-..."
-              className="w-full rounded-xl bg-white py-2 pr-3 pl-8 text-xs font-medium text-espresso-900 ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
-            />
-          </form>
-
           <button
             type="button"
             onClick={() => fetchOrders()}
@@ -202,7 +200,7 @@ export default function OrdersPage() {
             to="/menu"
             className="rounded-xl bg-amber-cta px-3.5 py-2 text-xs font-extrabold text-espresso-900 shadow-xs transition hover:bg-amber-hover"
           >
-            + Pesanan Baru
+            + Pesan Lagi
           </Link>
         </div>
       </div>
@@ -238,7 +236,8 @@ export default function OrdersPage() {
             Belum ada pesanan aktif
           </h2>
           <p className="mt-1 max-w-xs text-xs text-coffee-500">
-            Mulai pesan minuman favoritmu atau masukkan kode pesanan (KK-...) di atas.
+            Pesan kopi atau matcha favoritmu, lalu pantau status jadinya langsung
+            di halaman ini.
           </p>
           <Link
             to="/menu"
@@ -258,11 +257,17 @@ export default function OrdersPage() {
             const isPendingQris =
               order.payment_method === 'qris' &&
               order.status === 'pending_payment';
+            const isReady = order.status === 'ready';
+            const isPreparing = order.status === 'preparing';
 
             return (
               <article
                 key={order.id}
-                className="flex flex-col justify-between rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200"
+                className={`flex flex-col justify-between rounded-2xl bg-white p-5 shadow-2xs ring-1 transition ${
+                  isReady
+                    ? 'ring-2 ring-emerald-500 shadow-md'
+                    : 'ring-cream-200'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -271,7 +276,7 @@ export default function OrdersPage() {
                         {order.order_code}
                       </p>
                       <p className="mt-0.5 text-[11px] text-coffee-500">
-                        Meja {order.table_number} • {order.customer_name} •{' '}
+                        {order.customer_name} • Ambil Mandiri •{' '}
                         {formatDateTime(order.created_at)}
                       </p>
                     </div>
@@ -282,6 +287,37 @@ export default function OrdersPage() {
                     </span>
                   </div>
 
+                  {/* Highlight Banner Status Sudah Jadi / Sedang Dibuat */}
+                  {isReady && (
+                    <div className="mt-3.5 flex items-start gap-2.5 rounded-xl bg-emerald-50 p-3 text-emerald-950 ring-1 ring-emerald-300">
+                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                      <div>
+                        <p className="text-xs font-extrabold">
+                          Kopi Kamu Sudah Jadi! Tinggal Ambil
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-emerald-800">
+                          Silakan menuju counter bar JahisCoffee dan tunjukkan kode{' '}
+                          <strong>{order.order_code}</strong>.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {isPreparing && (
+                    <div className="mt-3.5 flex items-start gap-2.5 rounded-xl bg-blue-50 p-3 text-blue-950 ring-1 ring-blue-200">
+                      <Coffee className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
+                      <div>
+                        <p className="text-xs font-extrabold">
+                          Kopi Belum Jadi — Sedang Dibuat Barista
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-blue-800">
+                          Mohon tunggu sebentar ya, status akan otomatis berubah saat
+                          sudah siap diambil.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Visual Progress Stepper */}
                   {badge.step >= 0 && (
                     <div className="mt-4 grid grid-cols-4 gap-1.5">
@@ -291,12 +327,20 @@ export default function OrdersPage() {
                           <div key={label} className="space-y-1">
                             <div
                               className={`h-1.5 rounded-full transition ${
-                                active ? 'bg-amber-cta' : 'bg-cream-200'
+                                isReady && idx === 2
+                                  ? 'bg-emerald-500'
+                                  : active
+                                  ? 'bg-amber-cta'
+                                  : 'bg-cream-200'
                               }`}
                             />
                             <p
                               className={`text-center text-[10px] font-bold ${
-                                active ? 'text-espresso-900' : 'text-coffee-500/70'
+                                isReady && idx === 2
+                                  ? 'text-emerald-700'
+                                  : active
+                                  ? 'text-espresso-900'
+                                  : 'text-coffee-500/70'
                               }`}
                             >
                               {label}
@@ -334,7 +378,11 @@ export default function OrdersPage() {
                 <div className="mt-4 border-t border-cream-100 pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-coffee-500">
-                      Total ({order.payment_method === 'qris' ? 'QRIS' : 'Kasir'})
+                      Total (
+                      {order.payment_method === 'qris'
+                        ? 'QRIS'
+                        : 'Tunai di Kasir'}
+                      )
                     </span>
                     <span className="text-base font-extrabold text-espresso-900">
                       {formatRupiah(order.total_amount)}
@@ -370,15 +418,15 @@ export default function OrdersPage() {
                   {order.payment_status === 'settlement' && (
                     <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Pembayaran QRIS terverifikasi
+                      Pembayaran QRIS otomatis terverifikasi
                     </div>
                   )}
 
                   {order.payment_method === 'cashier' &&
-                    order.status === 'preparing' && (
+                    order.status !== 'cancelled' && (
                       <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-coffee-700">
                         <Clock className="h-3.5 w-3.5 text-caramel-600" />
-                        Silakan bayar di kasir saat pesanan siap
+                        Dipesan &amp; dibayar tunai melalui kasir
                       </div>
                     )}
                 </div>

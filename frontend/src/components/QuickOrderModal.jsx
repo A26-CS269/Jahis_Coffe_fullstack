@@ -10,13 +10,13 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatRupiah } from '../services/api.js';
-import { QUICK_TABLES, submitOrderAndPay } from '../services/orderCheckout.js';
+import { submitOrderAndPay } from '../services/orderCheckout.js';
 import { getDefaultTemperature, getDrinkTempMode } from '../utils/drinkOptions.js';
+import { getProductImageUrl } from '../utils/menuImages.js';
 
 const SUGAR_OPTIONS = ['Normal Sugar', 'Less Sugar', 'No Sugar'];
 
@@ -29,10 +29,11 @@ export default function QuickOrderModal({
   onClose,
 }) {
   const { user } = useAuth();
-  const { saveGuestOrderCode } = useCart();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
 
+  const imageUrl = getProductImageUrl(product);
   const tempMode = getDrinkTempMode(product);
   const [temperature, setTemperature] = useState(
     initialTemperature || getDefaultTemperature(product)
@@ -43,9 +44,7 @@ export default function QuickOrderModal({
   );
   const [quantity, setQuantity] = useState(initialQuantity);
   const [customerName, setCustomerName] = useState(user?.name || '');
-  const [tableNumber, setTableNumber] = useState('');
   const [notes, setNotes] = useState(initialNote);
-  const [paymentMethod, setPaymentMethod] = useState('qris');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -53,8 +52,14 @@ export default function QuickOrderModal({
     e.preventDefault();
     setErrorMsg('');
 
-    if (!customerName.trim() || !tableNumber.trim()) {
-      setErrorMsg('Nama pemesan dan nomor meja wajib diisi.');
+    if (!user) {
+      onClose();
+      navigate('/masuk', { state: { from: location.pathname } });
+      return;
+    }
+
+    if (!customerName.trim()) {
+      setErrorMsg('Nama pemesan wajib diisi.');
       return;
     }
 
@@ -75,11 +80,9 @@ export default function QuickOrderModal({
     try {
       await submitOrderAndPay({
         customerName,
-        tableNumber,
         notes: '',
-        paymentMethod,
+        paymentMethod: 'qris',
         items: [directItem],
-        saveGuestOrderCode,
         showToast,
         onNavigateOrders: (feedbackMsg) => {
           onClose();
@@ -113,10 +116,10 @@ export default function QuickOrderModal({
             </div>
             <div>
               <h2 className="text-sm font-extrabold text-espresso-900">
-                Pesan Langsung
+                Pesan Langsung • Ambil Mandiri
               </h2>
               <p className="text-[11px] text-coffee-500">
-                Checkout cepat tanpa masuk keranjang
+                Checkout cepat dengan QRIS otomatis
               </p>
             </div>
           </div>
@@ -138,9 +141,9 @@ export default function QuickOrderModal({
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-cream-200">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream-100">
-                {product.image_url ? (
+                {imageUrl ? (
                   <img
-                    src={product.image_url}
+                    src={imageUrl}
                     alt={product.name}
                     className="h-full w-full object-cover"
                   />
@@ -254,52 +257,20 @@ export default function QuickOrderModal({
             )}
           </div>
 
-          {/* Nama & Meja */}
+          {/* Nama Pemesan & Info Ambil Mandiri */}
           <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-cream-200">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-coffee-700">
-                  Nama Pemesan
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Contoh: Budi"
-                  className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-bold text-coffee-700">
-                  Nomor Meja / Take Away
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value)}
-                  placeholder="Contoh: 05 / Take Away"
-                  className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_TABLES.map((tbl) => (
-                <button
-                  key={tbl}
-                  type="button"
-                  onClick={() => setTableNumber(tbl)}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold ring-1 transition ${
-                    tableNumber === tbl
-                      ? 'bg-espresso-900 text-white ring-espresso-900'
-                      : 'bg-cream-50 text-coffee-700 ring-cream-200 hover:bg-cream-100'
-                  }`}
-                >
-                  {tbl === 'Take Away' ? tbl : `Meja ${tbl}`}
-                </button>
-              ))}
+            <div>
+              <label className="mb-1 block text-[11px] font-bold text-coffee-700">
+                Nama Pemesan (Dipanggil Saat Siap)
+              </label>
+              <input
+                type="text"
+                required
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="Contoh: Budi"
+                className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+              />
             </div>
 
             <div>
@@ -315,41 +286,30 @@ export default function QuickOrderModal({
                 className="w-full rounded-xl bg-cream-50 px-3 py-2 text-xs text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
               />
             </div>
+
+            <div className="flex items-start gap-2 rounded-xl bg-cream-50 px-3 py-2.5 text-[11px] text-coffee-700 ring-1 ring-cream-200/80">
+              <Store className="mt-0.5 h-3.5 w-3.5 shrink-0 text-caramel-600" />
+              <span>
+                <strong>Ambil Mandiri:</strong> Tanpa nomor meja. Cek halaman{' '}
+                <strong>Pesanan</strong> untuk melihat apakah kopi sudah jadi
+                dan siap diambil di bar.
+              </span>
+            </div>
           </div>
 
-          {/* Metode Pembayaran */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPaymentMethod('qris')}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left ring-1 transition ${
-                paymentMethod === 'qris'
-                  ? 'bg-amber-cta/15 ring-amber-cta'
-                  : 'bg-white ring-cream-200'
-              }`}
-            >
-              <QrCode className="h-4 w-4 shrink-0 text-espresso-900" />
-              <div>
-                <p className="text-xs font-extrabold text-espresso-900">QRIS</p>
-                <p className="text-[10px] text-coffee-500">Scan instan</p>
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setPaymentMethod('cashier')}
-              className={`flex cursor-pointer items-center gap-2 rounded-xl p-3 text-left ring-1 transition ${
-                paymentMethod === 'cashier'
-                  ? 'bg-amber-cta/15 ring-amber-cta'
-                  : 'bg-white ring-cream-200'
-              }`}
-            >
-              <Store className="h-4 w-4 shrink-0 text-espresso-900" />
-              <div>
-                <p className="text-xs font-extrabold text-espresso-900">Kasir</p>
-                <p className="text-[10px] text-coffee-500">Tunai / EDC</p>
-              </div>
-            </button>
+          {/* Metode Pembayaran: QRIS Saja */}
+          <div className="flex items-center gap-3 rounded-xl bg-amber-cta/15 p-3.5 ring-1 ring-amber-cta">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-espresso-900 shadow-2xs">
+              <QrCode className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-xs font-extrabold text-espresso-900">
+                Pembayaran QRIS Otomatis
+              </p>
+              <p className="text-[10px] text-coffee-700">
+                Pesanan mandiri khusus QRIS. Mau bayar Cash? Pesan langsung di kasir.
+              </p>
+            </div>
           </div>
 
           {errorMsg && (
@@ -365,12 +325,10 @@ export default function QuickOrderModal({
             className="w-full cursor-pointer rounded-xl bg-amber-cta py-3.5 text-xs font-extrabold text-espresso-900 shadow-sm transition hover:bg-amber-hover disabled:opacity-60 sm:text-sm"
           >
             {submitting
-              ? 'Memproses Pesanan...'
-              : `${
-                  paymentMethod === 'qris'
-                    ? 'Bayar QRIS Sekarang'
-                    : 'Pesan Sekarang (Bayar di Kasir)'
-                } • ${formatRupiah(product.price * quantity)}`}
+              ? 'Membuka QRIS...'
+              : !user
+              ? 'Masuk untuk Memesan'
+              : `Bayar QRIS Sekarang • ${formatRupiah(product.price * quantity)}`}
           </button>
         </form>
       </div>

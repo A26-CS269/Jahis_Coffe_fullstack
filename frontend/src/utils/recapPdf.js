@@ -180,28 +180,26 @@ export async function exportRecapToPdf(recap) {
   const todayOrders = recap.today_orders || [];
   autoTable(doc, {
     startY: nextY + 3,
-    head: [['Kode', 'Jam', 'Meja', 'Pelanggan', 'Pesanan', 'Metode', 'Total']],
+    head: [['Kode', 'Jam', 'Pelanggan', 'Pesanan', 'Metode Bayar', 'Total']],
     body:
       todayOrders.length > 0
         ? todayOrders.map((o) => [
             o.order_code,
             formatTimeWib(o.created_at),
-            o.table_number,
             o.customer_name,
             o.items_summary || '-',
-            o.payment_method === 'qris' ? 'QRIS' : 'Kasir',
+            o.payment_method === 'qris' ? 'QRIS' : 'Tunai Kasir',
             formatRupiah(o.total_amount),
           ])
-        : [['-', '-', '-', 'Belum ada transaksi terkonfirmasi pada tanggal ini', '-', '-', '-']],
+        : [['-', '-', 'Belum ada transaksi terkonfirmasi pada tanggal ini', '-', '-', '-']],
     theme: 'striped',
     headStyles: { fillColor: [44, 26, 18], textColor: [255, 255, 255], fontSize: 8 },
     bodyStyles: { fontSize: 7.8, textColor: [44, 26, 18] },
     columnStyles: {
       0: { cellWidth: 26 },
       1: { cellWidth: 14, halign: 'center' },
-      2: { cellWidth: 16 },
-      5: { cellWidth: 14, halign: 'center' },
-      6: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
+      4: { cellWidth: 22, halign: 'center' },
+      5: { cellWidth: 24, halign: 'right', fontStyle: 'bold' },
     },
   });
 

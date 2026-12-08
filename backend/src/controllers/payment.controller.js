@@ -25,8 +25,8 @@ export async function createSnap(req, res) {
   }
 
   const order = orderResult.rows[0];
-  const isStaff = req.user && ['cashier', 'admin'].includes(req.user.role);
-  if (order.user_id && req.user && order.user_id !== req.user.id && !isStaff) {
+  const isStaff = ['cashier', 'admin'].includes(req.user.role);
+  if (!isStaff && order.user_id !== req.user.id) {
     return res.status(403).json({
       success: false,
       message: 'Anda tidak memiliki akses ke pesanan ini',
@@ -225,8 +225,8 @@ export async function syncPaymentStatus(req, res) {
   }
 
   const payment = paymentRes.rows[0];
-  const isStaff = req.user && ['cashier', 'admin'].includes(req.user.role);
-  if (payment.user_id && req.user && payment.user_id !== req.user.id && !isStaff) {
+  const isStaff = ['cashier', 'admin'].includes(req.user.role);
+  if (!isStaff && payment.user_id !== req.user.id) {
     return res.status(403).json({
       success: false,
       message: 'Anda tidak memiliki akses ke status pembayaran pesanan ini',

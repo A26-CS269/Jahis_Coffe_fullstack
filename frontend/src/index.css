@@ -47,3 +47,30 @@
 .animate-slide-up {
   animation: fadeInSlideUp 0.22s ease-out both;
 }
+
+.login-coffee-bg {
+  position: relative;
+  isolation: isolate;
+}
+
+.login-coffee-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background-image:
+    linear-gradient(rgba(32, 18, 11, 0.48), rgba(32, 18, 11, 0.58)),
+    var(--login-bg, linear-gradient(135deg, #2c1a12 0%, #a46835 100%));
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.login-coffee-bg::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(32, 18, 11, 0.05), rgba(32, 18, 11, 0.18));
+  pointer-events: none;
+}

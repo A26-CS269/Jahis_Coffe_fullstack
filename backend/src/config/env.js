@@ -14,4 +14,5 @@ export const env = {
   midtransIsProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
   midtransServerKey: process.env.MIDTRANS_SERVER_KEY || '',
   midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || '',
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
 };

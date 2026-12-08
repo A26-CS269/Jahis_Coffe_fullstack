@@ -94,3 +94,63 @@ export async function updateProductAvailability(req, res) {
     data: result.rows[0],
   });
 }
+
+export async function createProduct(req, res) {
+  const { category_id, name, slug, description, price, image_url, is_favorite, is_available } = req.body;
+
+  try {
+    const result = await query(
+      `INSERT INTO products (category_id, name, slug, description, price, image_url, is_favorite, is_available)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING *`,
+      [category_id, name, slug, description || '', price, image_url || null, is_favorite, is_available]
+    );
+    return res.status(201).json({ success: true, message: 'Menu baru berhasil ditambahkan', data: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') throw Object.assign(new Error('Nama slug menu sudah digunakan'), { statusCode: 409 });
+    throw error;
+  }
+}
+
+export async function updateProduct(req, res) {
+  const fields = {
+    category_id: req.body.category_id,
+    name: req.body.name,
+    slug: req.body.slug,
+    description: req.body.description,
+    price: req.body.price,
+    image_url: req.body.image_url,
+    is_favorite: req.body.is_favorite,
+    is_available: req.body.is_available,
+  };
+  const entries = Object.entries(fields).filter(([, value]) => value !== undefined);
+  if (entries.length === 0) return res.status(400).json({ success: false, message: 'Tidak ada data menu yang diperbarui' });
+
+  const setClause = entries.map(([key], index) => `${key} = $${index + 1}`).join(', ');
+  const values = entries.map(([, value]) => value);
+
+  try {
+    const result = await query(
+      `UPDATE products SET ${setClause}, updated_at = now() WHERE id = $${values.length + 1} RETURNING *`,
+      [...values, req.params.id]
+    );
+    if (result.rowCount === 0) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan' });
+    return res.json({ success: true, message: 'Menu berhasil diperbarui', data: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23505') throw Object.assign(new Error('Nama slug menu sudah digunakan'), { statusCode: 409 });
+    throw error;
+  }
+}
+
+export async function deleteProduct(req, res) {
+  try {
+    const result = await query('DELETE FROM products WHERE id = $1 RETURNING id, name', [req.params.id]);
+    if (result.rowCount === 0) return res.status(404).json({ success: false, message: 'Menu tidak ditemukan' });
+    return res.json({ success: true, message: 'Menu berhasil dihapus', data: result.rows[0] });
+  } catch (error) {
+    if (error.code === '23503') {
+      throw Object.assign(new Error('Menu sudah memiliki riwayat pesanan dan tidak dapat dihapus'), { statusCode: 409 });
+    }
+    throw error;
+  }
+}

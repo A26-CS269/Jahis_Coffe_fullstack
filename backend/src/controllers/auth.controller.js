@@ -2,8 +2,10 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db.js';
 import { env } from '../config/env.js';
+import { OAuth2Client } from 'google-auth-library';
 
 const SALT_ROUNDS = 12;
+const googleClient = new OAuth2Client(env.googleClientId);
 
 function signToken(user) {
   return jwt.sign(
@@ -126,4 +128,122 @@ export async function logout(_req, res) {
     success: true,
     message: 'Berhasil keluar',
   });
+}
+
+// Google OAuth2
+export async function googleAuth(req, res) {
+  const { idToken } = req.body;
+
+  const ticket = await googleClient.verifyIdToken({
+    idToken,
+    audience: env.googleClientId,
+  });
+  const payload = ticket.getPayload();
+
+  const { email, name, sub: googleId } = payload;
+
+  const normalizedEmail = email.toLowerCase();
+
+  const result = await query(
+    'SELECT id, name, email, role FROM users WHERE email = $1',
+    [normalizedEmail]
+  );
+
+  let user;
+  if (result.rowCount === 0) {
+    // Register new user
+    const passwordHash = await bcrypt.hash(googleId, SALT_ROUNDS);
+    const insertResult = await query(
+      `INSERT INTO users (name, email, password_hash, role)
+       VALUES ($1, $2, $3, 'customer')
+       RETURNING id, name, email, role, created_at`,
+      [name, normalizedEmail, passwordHash]
+    );
+    user = insertResult.rows[0];
+  } else {
+    user = result.rows[0];
+  }
+
+  const token = signToken(user);
+  setAuthCookie(res, token);
+
+  return res.json({
+    success: true,
+    message: 'Berhasil masuk dengan Google',
+    data: { user, token },
+  });
+}
+
+export async function googleLogin(req, res) {
+  if (!env.googleClientId) {
+    return res.status(503).json({
+      success: false,
+      message: 'Login Google belum dikonfigurasi di server.',
+    });
+  }
+
+  try {
+    const client = new OAuth2Client(env.googleClientId);
+    const ticket = await client.verifyIdToken({
+      idToken: req.body.credential,
+      audience: env.googleClientId,
+    });
+    const payload = ticket.getPayload();
+
+    if (!payload?.sub || !payload.email || payload.email_verified !== true) {
+      return res.status(401).json({
+        success: false,
+        message: 'Akun Google tidak memiliki email terverifikasi.',
+      });
+    }
+
+    const normalizedEmail = payload.email.toLowerCase();
+    const existingGoogle = await query(
+      'SELECT id, name, email, role, google_subject FROM users WHERE google_subject = $1',
+      [payload.sub]
+    );
+
+    let user;
+    if (existingGoogle.rowCount > 0) {
+      user = existingGoogle.rows[0];
+    } else {
+      const existingEmail = await query(
+        'SELECT id, name, email, role, google_subject FROM users WHERE email = $1',
+        [normalizedEmail]
+      );
+
+      if (existingEmail.rowCount > 0) {
+        const linked = await query(
+          `UPDATE users
+           SET google_subject = $1, name = CASE WHEN name IS NULL OR btrim(name) = '' THEN $2 ELSE name END, updated_at = now()
+           WHERE id = $3
+           RETURNING id, name, email, role, created_at`,
+          [payload.sub, payload.name || existingEmail.rows[0].name, existingEmail.rows[0].id]
+        );
+        user = linked.rows[0];
+      } else {
+        const created = await query(
+          `INSERT INTO users (name, email, role, google_subject)
+           VALUES ($1, $2, 'customer', $3)
+           RETURNING id, name, email, role, created_at`,
+          [payload.name || normalizedEmail.split('@')[0], normalizedEmail, payload.sub]
+        );
+        user = created.rows[0];
+      }
+    }
+
+    const token = signToken(user);
+    setAuthCookie(res, token);
+
+    return res.json({
+      success: true,
+      message: 'Berhasil masuk dengan Google',
+      data: { user, token },
+    });
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: 'Credential Google tidak valid atau sudah kedaluwarsa.',
+    });
+  }
 }

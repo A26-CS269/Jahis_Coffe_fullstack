@@ -6,6 +6,8 @@ import {
   ClipboardList,
   Coffee,
   FileDown,
+  Minus,
+  Plus,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -14,9 +16,11 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { apiRequest, formatRupiah } from '../services/api.js';
 import { exportRecapToPdf } from '../utils/recapPdf.js';
+import CashierOrderForm from '../components/CashierOrderForm.jsx';
 
 const STATUS_CONFIG = {
   pending_payment: {
@@ -83,16 +87,32 @@ function formatReadableDate(dateStr) {
 }
 
 export default function CashierPage() {
+  const { user } = useAuth();
+  const isCashierOnly = user?.role === 'cashier';
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('orders');
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [menuForm, setMenuForm] = useState({
+    name: '',
+    slug: '',
+    description: '',
+    price: '',
+    category_id: '',
+  });
+  const [savingMenuId, setSavingMenuId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
   const [updatingProductId, setUpdatingProductId] = useState(null);
+  const [cashierCustomerName, setCashierCustomerName] = useState('');
+  const [cashierNotes, setCashierNotes] = useState('');
+  const [cashierProductSearch, setCashierProductSearch] = useState('');
+  const [cashierItems, setCashierItems] = useState([]);
+  const [creatingOrder, setCreatingOrder] = useState(false);
 
   // Stock Search & Filter
   const [stockSearch, setStockSearch] = useState('');
@@ -122,8 +142,12 @@ export default function CashierPage() {
 
   const loadMenuStock = useCallback(async () => {
     try {
-      const res = await apiRequest('/menu/products?include_unavailable=true');
-      setProducts(res.data || []);
+      const [productRes, categoryRes] = await Promise.all([
+        apiRequest('/menu/products?include_unavailable=true'),
+        apiRequest('/menu/categories'),
+      ]);
+      setProducts(productRes.data || []);
+      setCategories(categoryRes.data || []);
     } catch (err) {
       showToast(err.message || 'Gagal memuat daftar menu.', 'error');
     }
@@ -148,10 +172,20 @@ export default function CashierPage() {
     [recapDate, recapMonth, showToast]
   );
 
+  const loadCategories = useCallback(async () => {
+    try {
+      const res = await apiRequest('/menu/categories');
+      setCategories(res.data || []);
+    } catch (err) {
+      showToast(err.message || 'Gagal memuat daftar kategori.', 'error');
+    }
+  }, [showToast]);
+
   useEffect(() => {
     loadOrders();
     loadMenuStock();
-  }, [loadOrders, loadMenuStock]);
+    loadCategories();
+  }, [loadOrders, loadMenuStock, loadCategories]);
 
   useEffect(() => {
     if (activeTab === 'recap') {
@@ -208,6 +242,70 @@ export default function CashierPage() {
     }
   }
 
+  function handleAddCashierItem(productId) {
+    const product = products.find(
+      (item) => item.id === productId && item.is_available
+    );
+    if (!product) return;
+
+    setCashierItems((current) => {
+      const existing = current.find((item) => item.id === product.id);
+      return existing
+        ? current.map((item) =>
+            item.id === product.id
+              ? { ...item, quantity: item.quantity + 1 }
+              : item
+          )
+        : [...current, { ...product, quantity: 1 }];
+    });
+    setCashierProductSearch('');
+  }
+
+  function handleChangeCashierQuantity(productId, amount) {
+    setCashierItems((current) =>
+      current
+        .map((item) =>
+          item.id === productId
+            ? { ...item, quantity: item.quantity + amount }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }
+
+  async function handleCreateCashierOrder(event) {
+    event.preventDefault();
+    if (!cashierCustomerName.trim() || cashierItems.length === 0) {
+      showToast('Isi nama pelanggan dan pilih minimal satu menu.', 'error');
+      return;
+    }
+
+    setCreatingOrder(true);
+    try {
+      const res = await apiRequest('/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          customer_name: cashierCustomerName.trim(),
+          notes: cashierNotes.trim(),
+          payment_method: 'cashier',
+          items: cashierItems.map(({ id, quantity }) => ({
+            product_id: id,
+            quantity,
+          })),
+        }),
+      });
+      showToast(`Pesanan ${res.data.order_code} tercatat sebagai tunai.`);
+      setCashierCustomerName('');
+      setCashierNotes('');
+      setCashierItems([]);
+      await loadOrders({ silent: true });
+    } catch (err) {
+      showToast(err.message || 'Gagal membuat pesanan kasir.', 'error');
+    } finally {
+      setCreatingOrder(false);
+    }
+  }
+
   async function handleExportPdf() {
     if (!recapData) {
       showToast('Data rekap belum tersedia.', 'error');
@@ -221,6 +319,94 @@ export default function CashierPage() {
       showToast(err.message || 'Gagal membuat file PDF laporan.', 'error');
     } finally {
       setExportingPdf(false);
+    }
+  }
+
+  const handleSaveMenu = async (event) => {
+    event.preventDefault();
+    const { name, slug, description, price, category_id } = menuForm;
+    if (!name || !slug || !price || !category_id) {
+      showToast('Isi semua field yang diperlukan.', 'error');
+      return;
+    }
+
+    setSavingMenuId(true);
+    try {
+      const res = await apiRequest(
+        `/menu/products${savingMenuId ? `/${savingMenuId}` : ''}`,
+        {
+          method: savingMenuId ? 'PUT' : 'POST',
+          body: JSON.stringify({
+            name,
+            slug,
+            description,
+            price: Number(price.replace(/\./g, '').replace(/,/, '.')),
+            category_id,
+          }),
+        }
+      );
+      showToast(res.message || 'Menu berhasil disimpan.');
+      setMenuForm({
+        name: '',
+        slug: '',
+        description: '',
+        price: '',
+        category_id: '',
+      });
+      setSavingMenuId(null);
+      await loadMenuStock();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan menu.', 'error');
+    } finally {
+      setSavingMenuId(false);
+    }
+  };
+
+  async function handleUpdateProduct(product, changes) {
+    setSavingMenuId(product.id);
+    try {
+      const res = await apiRequest(`/menu/products/${product.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(changes),
+      });
+      setProducts((current) =>
+        current.map((item) => (item.id === product.id ? res.data : item))
+      );
+      showToast(res.message || 'Menu berhasil diperbarui');
+    } catch (err) {
+      showToast(err.message || 'Gagal memperbarui menu', 'error');
+    } finally {
+      setSavingMenuId(null);
+    }
+  }
+
+  async function handleCreateProduct(event) {
+    event.preventDefault();
+    if (!menuForm.category_id || !menuForm.name.trim() || !menuForm.slug.trim()) {
+      showToast('Kategori, nama, dan slug menu wajib diisi.', 'error');
+      return;
+    }
+    setSavingMenuId('new');
+    try {
+      const res = await apiRequest('/menu/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          category_id: menuForm.category_id,
+          name: menuForm.name.trim(),
+          slug: menuForm.slug.trim().toLowerCase(),
+          description: menuForm.description.trim(),
+          price: Number(menuForm.price),
+          is_favorite: false,
+          is_available: true,
+        }),
+      });
+      setProducts((current) => [...current, res.data]);
+      setMenuForm({ name: '', slug: '', description: '', price: '', category_id: '' });
+      showToast(res.message || 'Menu baru berhasil ditambahkan');
+    } catch (err) {
+      showToast(err.message || 'Gagal menambahkan menu', 'error');
+    } finally {
+      setSavingMenuId(null);
     }
   }
 
@@ -246,8 +432,7 @@ export default function CashierPage() {
       const matchSearch =
         !q ||
         order.order_code.toLowerCase().includes(q) ||
-        order.customer_name.toLowerCase().includes(q) ||
-        String(order.table_number).toLowerCase().includes(q);
+        order.customer_name.toLowerCase().includes(q);
       return matchStatus && matchSearch;
     });
   }, [orders, statusFilter, searchQuery]);
@@ -276,6 +461,24 @@ export default function CashierPage() {
     });
   }, [products, stockSearch, stockFilter]);
 
+  const cashierProductMatches = useMemo(() => {
+    const query = cashierProductSearch.trim().toLowerCase();
+    if (!query) return [];
+
+    return products
+      .filter((product) => {
+        if (!product.is_available) return false;
+        return [
+          product.name,
+          product.slug,
+          product.category_name,
+        ]
+          .filter(Boolean)
+          .some((value) => value.toLowerCase().includes(query));
+      })
+      .slice(0, 8);
+  }, [products, cashierProductSearch]);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -289,7 +492,7 @@ export default function CashierPage() {
               Operasional Harian
             </p>
             <h1 className="font-display text-2xl font-bold text-espresso-900">
-              Panel Kasir &amp; Barista
+              {isCashierOnly ? 'Panel Kasir' : 'Panel Kasir & Barista'}
             </h1>
           </div>
         </div>
@@ -318,7 +521,7 @@ export default function CashierPage() {
               }`}
             >
               <Coffee className="h-3.5 w-3.5" />
-              Stok Menu
+              Kelola Menu
             </button>
             <button
               type="button"
@@ -393,6 +596,23 @@ export default function CashierPage() {
       {/* TAB 1: ANTREAN PESANAN */}
       {activeTab === 'orders' && (
         <div className="space-y-4">
+          <CashierOrderForm
+            customerName={cashierCustomerName}
+            setCustomerName={setCashierCustomerName}
+            productSearch={cashierProductSearch}
+            setProductSearch={(value) => {
+              setCashierProductSearch(value);
+            }}
+            productMatches={cashierProductMatches}
+            items={cashierItems}
+            notes={cashierNotes}
+            setNotes={setCashierNotes}
+            creating={creatingOrder}
+            onAddItem={handleAddCashierItem}
+            onChangeQuantity={handleChangeCashierQuantity}
+            onSubmit={handleCreateCashierOrder}
+          />
+
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-1">
               {FILTER_TABS.map((tab) => (
@@ -417,7 +637,7 @@ export default function CashierPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari kode, nama, atau meja..."
+                placeholder="Cari kode atau nama pelanggan..."
                 className="w-full rounded-xl bg-white py-2 pr-8 pl-8 text-xs text-espresso-900 ring-1 ring-cream-200 placeholder:text-coffee-500/70 focus:ring-2 focus:ring-amber-cta focus:outline-none"
               />
               {searchQuery && (
@@ -460,11 +680,11 @@ export default function CashierPage() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="text-xs font-extrabold text-espresso-900">
-                            {order.order_code} • Meja {order.table_number}
+                            {order.order_code} • Ambil Mandiri
                           </p>
                           <p className="text-[11px] text-coffee-500">
                             {order.customer_name} •{' '}
-                            {order.payment_method === 'qris' ? 'QRIS' : 'Kasir'}
+                            {order.payment_method === 'qris' ? 'QRIS' : 'Tunai Kasir'}
                           </p>
                         </div>
                         <span
@@ -648,6 +868,31 @@ export default function CashierPage() {
               })}
             </div>
           )}
+
+          <form onSubmit={handleCreateProduct} className="grid gap-3 rounded-2xl bg-white p-4 shadow-2xs ring-1 ring-cream-200 sm:grid-cols-2 lg:grid-cols-5">
+            <input value={menuForm.name} onChange={(e) => setMenuForm((v) => ({ ...v, name: e.target.value }))} placeholder="Nama menu" className="rounded-xl bg-cream-50 px-3 py-2.5 text-xs ring-1 ring-cream-200" />
+            <input value={menuForm.slug} onChange={(e) => setMenuForm((v) => ({ ...v, slug: e.target.value }))} placeholder="Slug, contoh aren-latte" className="rounded-xl bg-cream-50 px-3 py-2.5 text-xs ring-1 ring-cream-200" />
+            <select value={menuForm.category_id} onChange={(e) => setMenuForm((v) => ({ ...v, category_id: e.target.value }))} className="rounded-xl bg-cream-50 px-3 py-2.5 text-xs ring-1 ring-cream-200">
+              <option value="">Pilih kategori</option>
+              {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+            </select>
+            <div>
+              <label className="mt-1 flex items-center gap-1 text-[11px] text-coffee-500">
+                Rp
+                <input
+                  type="number"
+                  min="0"
+                  value={menuForm.price}
+                  onChange={(e) => setMenuForm((v) => ({ ...v, price: e.target.value }))}
+                  placeholder="Harga rupiah"
+                  className="w-20 rounded-lg bg-cream-50 px-2 py-1 text-[11px] font-bold text-espresso-900 ring-1 ring-cream-200 focus:ring-2 focus:ring-amber-cta focus:outline-none"
+                />
+              </label>
+            </div>
+            <button type="submit" disabled={savingMenuId === 'new'} className="cursor-pointer rounded-xl bg-amber-cta px-4 py-2.5 text-xs font-extrabold text-espresso-900">
+              {savingMenuId === 'new' ? 'Menambah...' : 'Tambah Menu'}
+            </button>
+          </form>
         </div>
       )}
 
@@ -732,7 +977,7 @@ export default function CashierPage() {
                       </p>
                     </div>
                     <div className="rounded-xl bg-cream-50 p-2.5">
-                      <p className="text-[11px] text-coffee-500">Via Kasir</p>
+                      <p className="text-[11px] text-coffee-500">Tunai Kasir</p>
                       <p className="mt-0.5 font-extrabold text-espresso-900">
                         {formatRupiah(recapData.today.cashier_revenue)}
                       </p>
@@ -767,7 +1012,7 @@ export default function CashierPage() {
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/10 p-2.5">
-                      <p className="text-[11px] text-cream-200">Via Kasir</p>
+                      <p className="text-[11px] text-cream-200">Tunai Kasir</p>
                       <p className="mt-0.5 font-extrabold text-white">
                         {formatRupiah(recapData.month_summary.cashier_revenue)}
                       </p>

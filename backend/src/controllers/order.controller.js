@@ -8,8 +8,26 @@ function generateOrderCode() {
 }
 
 export async function createOrder(req, res) {
-  const { customer_name, table_number, notes, payment_method, items } = req.body;
-  const userId = req.user?.id || null;
+  const { customer_name, notes, payment_method, items } = req.body;
+  const userId = req.user.id;
+  const isStaff = ['cashier', 'admin'].includes(req.user.role);
+
+  if (!isStaff && payment_method !== 'qris') {
+    return res.status(403).json({
+      success: false,
+      message:
+        'Pesanan mandiri hanya mendukung pembayaran QRIS. Untuk bayar tunai (cash), silakan pesan langsung melalui kasir.',
+    });
+  }
+
+  const resolvedCustomerName = (customer_name || req.user.name || '').trim();
+  if (!resolvedCustomerName) {
+    return res.status(400).json({
+      success: false,
+      message: 'Nama pemesan wajib diisi',
+    });
+  }
+  const resolvedPickupLabel = 'Ambil Mandiri';
 
   const order = await withTransaction(async (client) => {
     const productIds = items.map((item) => item.product_id);
@@ -52,8 +70,8 @@ export async function createOrder(req, res) {
       [
         orderCode,
         userId,
-        customer_name,
-        table_number,
+        resolvedCustomerName,
+        resolvedPickupLabel,
         notes || '',
         totalAmount,
         initialStatus,
@@ -90,33 +108,20 @@ export async function createOrder(req, res) {
 }
 
 export async function listOrders(req, res) {
-  const { codes, status } = req.query;
-  const isStaff = req.user && ['cashier', 'admin'].includes(req.user.role);
+  const { status } = req.query;
+  const isStaff = ['cashier', 'admin'].includes(req.user.role);
 
   const conditions = [];
   const params = [];
 
-  if (isStaff) {
-    if (status) {
-      params.push(status);
-      conditions.push(`o.status = $${params.length}`);
-    }
-  } else if (req.user) {
+  if (!isStaff) {
     params.push(req.user.id);
     conditions.push(`o.user_id = $${params.length}`);
-  } else if (codes) {
-    const codeList = codes
-      .split(',')
-      .map((c) => c.trim())
-      .filter(Boolean)
-      .slice(0, 20);
-    if (codeList.length === 0) {
-      return res.json({ success: true, data: [] });
-    }
-    params.push(codeList);
-    conditions.push(`o.order_code = ANY($${params.length}::varchar[])`);
-  } else {
-    return res.json({ success: true, data: [] });
+  }
+
+  if (status) {
+    params.push(status);
+    conditions.push(`o.status = $${params.length}`);
   }
 
   const whereClause =
@@ -212,5 +217,166 @@ export async function updateOrderStatus(req, res) {
     success: true,
     message: 'Status pesanan diperbarui',
     data: result.rows[0],
+  });
+}
+
+function getJakartaDateStrings() {
+  const now = new Date();
+  const dateFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  const todayStr = dateFmt.format(now); // YYYY-MM-DD
+  return {
+    todayStr,
+    monthStr: todayStr.slice(0, 7), // YYYY-MM
+  };
+}
+
+export async function getSalesRecap(req, res) {
+  const defaults = getJakartaDateStrings();
+  const targetDate = req.query.date || defaults.todayStr;
+  const targetMonth = req.query.month || targetDate.slice(0, 7) || defaults.monthStr;
+
+  const summarySql = `
+    WITH scoped AS (
+      SELECT
+        o.*,
+        (o.created_at AT TIME ZONE 'Asia/Jakarta')::date AS wib_date,
+        to_char(o.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') AS wib_month
+      FROM orders o
+    )
+    SELECT
+      -- Hari ini
+      COUNT(*) FILTER (WHERE wib_date = $1::date AND status IN ('preparing', 'ready', 'completed'))::int AS today_confirmed_orders,
+      COUNT(*) FILTER (WHERE wib_date = $1::date AND status = 'completed')::int AS today_completed_orders,
+      COUNT(*) FILTER (WHERE wib_date = $1::date AND status = 'pending_payment')::int AS today_pending_orders,
+      COUNT(*) FILTER (WHERE wib_date = $1::date AND status = 'cancelled')::int AS today_cancelled_orders,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_date = $1::date AND status IN ('preparing', 'ready', 'completed')), 0)::int AS today_revenue,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_date = $1::date AND status IN ('preparing', 'ready', 'completed') AND payment_method = 'qris'), 0)::int AS today_qris_revenue,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_date = $1::date AND status IN ('preparing', 'ready', 'completed') AND payment_method = 'cashier'), 0)::int AS today_cashier_revenue,
+
+      -- Bulan ini
+      COUNT(*) FILTER (WHERE wib_month = $2 AND status IN ('preparing', 'ready', 'completed'))::int AS month_confirmed_orders,
+      COUNT(*) FILTER (WHERE wib_month = $2 AND status = 'completed')::int AS month_completed_orders,
+      COUNT(*) FILTER (WHERE wib_month = $2 AND status = 'pending_payment')::int AS month_pending_orders,
+      COUNT(*) FILTER (WHERE wib_month = $2 AND status = 'cancelled')::int AS month_cancelled_orders,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_month = $2 AND status IN ('preparing', 'ready', 'completed')), 0)::int AS month_revenue,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_month = $2 AND status IN ('preparing', 'ready', 'completed') AND payment_method = 'qris'), 0)::int AS month_qris_revenue,
+      COALESCE(SUM(total_amount) FILTER (WHERE wib_month = $2 AND status IN ('preparing', 'ready', 'completed') AND payment_method = 'cashier'), 0)::int AS month_cashier_revenue
+    FROM scoped
+  `;
+
+  const topProductsSql = `
+    SELECT
+      oi.product_name,
+      COALESCE(SUM(oi.quantity), 0)::int AS qty_sold,
+      COALESCE(SUM(oi.subtotal), 0)::int AS revenue
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.status IN ('preparing', 'ready', 'completed')
+      AND to_char(o.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $1
+    GROUP BY oi.product_name
+    ORDER BY qty_sold DESC, revenue DESC
+    LIMIT 10
+  `;
+
+  const topProductsTodaySql = `
+    SELECT
+      oi.product_name,
+      COALESCE(SUM(oi.quantity), 0)::int AS qty_sold,
+      COALESCE(SUM(oi.subtotal), 0)::int AS revenue
+    FROM order_items oi
+    JOIN orders o ON o.id = oi.order_id
+    WHERE o.status IN ('preparing', 'ready', 'completed')
+      AND (o.created_at AT TIME ZONE 'Asia/Jakarta')::date = $1::date
+    GROUP BY oi.product_name
+    ORDER BY qty_sold DESC, revenue DESC
+    LIMIT 10
+  `;
+
+  const dailyBreakdownSql = `
+    SELECT
+      to_char(o.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS date,
+      COUNT(*)::int AS orders_count,
+      COALESCE(SUM(o.total_amount) FILTER (WHERE o.payment_method = 'qris'), 0)::int AS qris_revenue,
+      COALESCE(SUM(o.total_amount) FILTER (WHERE o.payment_method = 'cashier'), 0)::int AS cashier_revenue,
+      COALESCE(SUM(o.total_amount), 0)::int AS total_revenue
+    FROM orders o
+    WHERE o.status IN ('preparing', 'ready', 'completed')
+      AND to_char(o.created_at AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM') = $1
+    GROUP BY 1
+    ORDER BY 1 DESC
+  `;
+
+  const todayOrdersSql = `
+    SELECT
+      o.id,
+      o.order_code,
+      o.customer_name,
+      o.payment_method,
+      o.status,
+      o.total_amount,
+      o.created_at,
+      COALESCE(
+        string_agg(oi.quantity || 'x ' || oi.product_name, ', ' ORDER BY oi.product_name),
+        ''
+      ) AS items_summary
+    FROM orders o
+    LEFT JOIN order_items oi ON oi.order_id = o.id
+    WHERE (o.created_at AT TIME ZONE 'Asia/Jakarta')::date = $1::date
+      AND o.status IN ('preparing', 'ready', 'completed')
+    GROUP BY o.id
+    ORDER BY o.created_at DESC
+    LIMIT 100
+  `;
+
+  const [
+    summaryRes,
+    topTodayRes,
+    topMonthRes,
+    dailyRes,
+    todayOrdersRes,
+  ] = await Promise.all([
+    query(summarySql, [targetDate, targetMonth]),
+    query(topProductsTodaySql, [targetDate]),
+    query(topProductsSql, [targetMonth]),
+    query(dailyBreakdownSql, [targetMonth]),
+    query(todayOrdersSql, [targetDate]),
+  ]);
+
+  const row = summaryRes.rows[0] || {};
+
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    success: true,
+    data: {
+      date: targetDate,
+      month: targetMonth,
+      today: {
+        confirmed_orders: row.today_confirmed_orders || 0,
+        completed_orders: row.today_completed_orders || 0,
+        pending_orders: row.today_pending_orders || 0,
+        cancelled_orders: row.today_cancelled_orders || 0,
+        total_revenue: row.today_revenue || 0,
+        qris_revenue: row.today_qris_revenue || 0,
+        cashier_revenue: row.today_cashier_revenue || 0,
+      },
+      month_summary: {
+        confirmed_orders: row.month_confirmed_orders || 0,
+        completed_orders: row.month_completed_orders || 0,
+        pending_orders: row.month_pending_orders || 0,
+        cancelled_orders: row.month_cancelled_orders || 0,
+        total_revenue: row.month_revenue || 0,
+        qris_revenue: row.month_qris_revenue || 0,
+        cashier_revenue: row.month_cashier_revenue || 0,
+      },
+      top_products_today: topTodayRes.rows,
+      top_products_month: topMonthRes.rows,
+      daily_breakdown: dailyRes.rows,
+      today_orders: todayOrdersRes.rows,
+    },
   });
 }

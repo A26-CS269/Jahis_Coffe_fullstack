@@ -1,7 +1,5 @@
 import { apiRequest, loadMidtransSnap } from './api.js';
 
-export const QUICK_TABLES = ['01', '02', '03', '04', '05', '06', 'Take Away'];
-
 export function formatItemsNotes(items, extraNotes = '') {
   const itemNotes = items
     .filter((i) => i.options)
@@ -33,13 +31,19 @@ export function aggregateOrderItems(items) {
   }));
 }
 
+async function tryAutoSyncPayment(orderId) {
+  try {
+    await apiRequest(`/payments/${orderId}/sync`, { method: 'POST' });
+  } catch {
+    // Abaikan bila belum dibayar atau webhook sedang memproses
+  }
+}
+
 export async function submitOrderAndPay({
   customerName,
-  tableNumber,
   notes,
-  paymentMethod,
+  paymentMethod = 'qris',
   items,
-  saveGuestOrderCode,
   onOrderCreated,
   onNavigateOrders,
   showToast,
@@ -48,7 +52,6 @@ export async function submitOrderAndPay({
     method: 'POST',
     body: JSON.stringify({
       customer_name: customerName.trim(),
-      table_number: tableNumber.trim(),
       notes: formatItemsNotes(items, notes),
       payment_method: paymentMethod,
       items: aggregateOrderItems(items),
@@ -56,9 +59,6 @@ export async function submitOrderAndPay({
   });
 
   const createdOrder = orderRes.data;
-  if (createdOrder?.order_code && saveGuestOrderCode) {
-    saveGuestOrderCode(createdOrder.order_code);
-  }
 
   if (onOrderCreated) {
     onOrderCreated(createdOrder);
@@ -77,10 +77,22 @@ export async function submitOrderAndPay({
         const snap = await loadMidtransSnap();
         if (snap && snap_token) {
           snap.pay(snap_token, {
-            onSuccess: () => onNavigateOrders(),
-            onPending: () => onNavigateOrders(),
+            onSuccess: async () => {
+              await tryAutoSyncPayment(createdOrder.id);
+              if (showToast) {
+                showToast('Pembayaran QRIS berhasil! Kopimu segera dibuat barista.');
+              }
+              onNavigateOrders();
+            },
+            onPending: async () => {
+              await tryAutoSyncPayment(createdOrder.id);
+              onNavigateOrders();
+            },
             onError: () => onNavigateOrders(),
-            onClose: () => onNavigateOrders(),
+            onClose: async () => {
+              await tryAutoSyncPayment(createdOrder.id);
+              onNavigateOrders();
+            },
           });
           return;
         }
@@ -101,7 +113,7 @@ export async function submitOrderAndPay({
       return;
     }
   } else if (showToast) {
-    showToast('Pesanan berhasil dibuat! Silakan bayar di kasir.');
+    showToast('Pesanan tunai berhasil dibuat dan langsung masuk antrean barista.');
   }
 
   onNavigateOrders();

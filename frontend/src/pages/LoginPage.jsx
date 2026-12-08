@@ -6,9 +6,10 @@ import {
   ShieldCheck,
   User,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
+import { getLoginBackgroundUrl } from '../utils/menuImages.js';
 
 const DEMO_ACCOUNTS = [
   {
@@ -24,7 +25,7 @@ const DEMO_ACCOUNTS = [
 ];
 
 export default function LoginPage() {
-  const { user, login, register, logout, isStaff } = useAuth();
+  const { user, login, register, loginGoogle, logout, isStaff } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from || '/';
@@ -36,6 +37,15 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  const loginBackgroundUrl = getLoginBackgroundUrl();
+
+  useEffect(() => {
+    if (user && ['cashier', 'admin'].includes(user.role)) {
+      navigate('/kasir', { replace: true });
+    }
+  }, [navigate, user]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -65,6 +75,67 @@ export default function LoginPage() {
     setPassword(demo.pass);
     setErrorMsg('');
   }
+
+  useEffect(() => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId) return undefined;
+
+    const initializeGoogle = () => {
+      if (!window.google?.accounts?.id) return;
+
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async ({ credential }) => {
+          setGoogleLoading(true);
+          setErrorMsg('');
+          try {
+            const signedUser = await loginGoogle(credential);
+            if (signedUser && ['cashier', 'admin'].includes(signedUser.role)) {
+              navigate('/kasir', { replace: true });
+            } else {
+              navigate(from, { replace: true });
+            }
+          } catch (err) {
+            setErrorMsg(err.message || 'Login Google gagal.');
+          } finally {
+            setGoogleLoading(false);
+          }
+        },
+      });
+
+      window.google.accounts.id.renderButton(
+        document.getElementById('google-signin-button'),
+        {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'rectangular',
+          width: 320,
+          locale: 'id',
+        }
+      );
+    };
+
+    const existingScript = document.querySelector('script[data-google-identity]');
+    if (existingScript) {
+      existingScript.addEventListener('load', initializeGoogle);
+      if (window.google?.accounts?.id) initializeGoogle();
+      return () => existingScript.removeEventListener('load', initializeGoogle);
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.googleIdentity = 'true';
+    script.onload = initializeGoogle;
+    document.head.appendChild(script);
+
+    return () => {
+      script.onload = null;
+    };
+  }, [from, loginGoogle, navigate]);
 
   if (user) {
     return (
@@ -114,7 +185,10 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl py-2 sm:py-6">
+    <div
+      className="login-coffee-bg mx-auto min-h-[calc(100vh-8rem)] max-w-4xl py-2 sm:py-6"
+      style={loginBackgroundUrl ? { '--login-bg': `url(${loginBackgroundUrl})` } : undefined}
+    >
       <div className="grid overflow-hidden rounded-3xl bg-white shadow-lg ring-1 ring-cream-200 md:grid-cols-12">
         {/* Left Brand Panel (Desktop) */}
         <div className="hidden flex-col justify-between bg-gradient-to-br from-espresso-950 via-espresso-900 to-caramel-600 p-8 text-white md:col-span-5 md:flex">
@@ -136,9 +210,11 @@ export default function LoginPage() {
           </div>
 
           <div className="rounded-2xl bg-white/10 p-4 text-xs ring-1 ring-white/15 backdrop-blur-xs">
-            <p className="font-bold text-amber-cta">Ingin pesan tanpa akun?</p>
+            <p className="font-bold text-amber-cta">Wajib Login untuk Memesan</p>
             <p className="mt-1 text-cream-100/85">
-              Kamu tetap bisa memesan sebagai tamu langsung dari menu meja!
+              Agar antrean aman dari pesanan palsu/kejahilan, pemesanan mandiri
+              menggunakan akun &amp; QRIS otomatis. Untuk bayar cash, silakan
+              pesan langsung di kasir.
             </p>
           </div>
         </div>
@@ -149,7 +225,7 @@ export default function LoginPage() {
             {mode === 'login' ? 'Masuk ke JahisCoffee' : 'Daftar Akun Baru'}
           </h1>
           <p className="mt-1 text-xs text-coffee-500">
-            Simpan riwayat pesananmu atau akses panel kasir &amp; barista.
+            Masuk atau daftar akun dulu untuk memesan kopi, memantau status jadi/belum, atau akses panel kasir.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -264,6 +340,32 @@ export default function LoginPage() {
               ? 'Belum punya akun? Daftar di sini'
               : 'Sudah punya akun? Masuk'}
           </button>
+
+          {/* Google Sign-In Button (Hidden) */}
+          {mode === 'login' && (
+            <div className="mt-5">
+              <div className="mb-3 flex items-center gap-3">
+                <div className="h-px flex-1 bg-cream-200" />
+                <span className="text-[10px] font-bold text-coffee-500 uppercase">atau</span>
+                <div className="h-px flex-1 bg-cream-200" />
+              </div>
+              {googleLoading ? (
+                <p className="rounded-xl bg-cream-100 px-3 py-2.5 text-center text-xs font-bold text-espresso-900">
+                  Memproses login Google...
+                </p>
+              ) : (
+                <div
+                  id="google-signin-button"
+                  className="flex min-h-10 justify-center overflow-hidden rounded-xl"
+                />
+              )}
+              {!import.meta.env.VITE_GOOGLE_CLIENT_ID && (
+                <p className="mt-2 text-center text-[10px] text-coffee-500">
+                  Login Google belum dikonfigurasi. Gunakan email atau demo terlebih dahulu.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>

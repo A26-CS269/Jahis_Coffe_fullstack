@@ -4,7 +4,7 @@ import {
   handleWebhook,
   syncPaymentStatus,
 } from '../controllers/payment.controller.js';
-import { optionalAuthenticate } from '../middlewares/auth.js';
+import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   createSnapSchema,
@@ -16,7 +16,7 @@ const router = Router();
 
 router.post(
   '/snap',
-  optionalAuthenticate,
+  authenticate,
   validate(createSnapSchema, 'body'),
   createSnap
 );
@@ -29,7 +29,7 @@ router.post(
 
 router.post(
   '/:orderId/sync',
-  optionalAuthenticate,
+  authenticate,
   validate(syncPaymentParamSchema, 'params'),
   syncPaymentStatus
 );

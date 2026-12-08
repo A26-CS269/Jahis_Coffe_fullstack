@@ -1,9 +1,12 @@
 import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, X, Zap } from 'lucide-react';
 import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { formatRupiah } from '../services/api.js';
 import { getDefaultTemperature, getDrinkTempMode } from '../utils/drinkOptions.js';
+import { getProductImageUrl } from '../utils/menuImages.js';
 
 const SUGAR_OPTIONS = ['Normal Sugar', 'Less Sugar', 'No Sugar'];
 
@@ -13,9 +16,13 @@ export default function ProductDetailModal({
   onClose,
   onDirectOrder,
 }) {
+  const { user, recovering } = useAuth();
   const { addItem } = useCart();
   const { showToast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
 
+  const imageUrl = getProductImageUrl(product);
   const tempMode = getDrinkTempMode(product);
 
   const [temperature, setTemperature] = useState(
@@ -27,8 +34,19 @@ export default function ProductDetailModal({
   const [quantity, setQuantity] = useState(1);
   const [itemNote, setItemNote] = useState('');
 
+  function ensureLoggedIn() {
+    if (!recovering && !user) {
+      showToast('Masuk atau daftar akun dulu untuk mulai memesan.', 'info');
+      onClose();
+      navigate('/masuk', { state: { from: location.pathname } });
+      return false;
+    }
+    return true;
+  }
+
   function handleAddToCart(e) {
     e.preventDefault();
+    if (!ensureLoggedIn()) return;
     const resolvedTemp =
       tempMode === 'both' ? temperature : getDefaultTemperature(product);
     const options = {
@@ -62,9 +80,9 @@ export default function ProductDetailModal({
 
         {/* Image Header */}
         <div className="relative flex h-44 w-full shrink-0 items-center justify-center bg-cream-100 sm:h-48">
-          {product.image_url ? (
+          {imageUrl ? (
             <img
-              src={product.image_url}
+              src={imageUrl}
               alt={product.name}
               className="h-full w-full object-cover"
             />

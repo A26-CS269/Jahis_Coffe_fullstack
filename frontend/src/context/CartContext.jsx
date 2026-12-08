@@ -2,7 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 const CartContext = createContext(null);
 const CART_STORAGE_KEY = 'kopikita_cart_v1';
-const ORDER_CODES_KEY = 'kopikita_guest_orders_v1';
 
 function buildItemKey(productId, options) {
   if (!options) return productId;
@@ -29,22 +28,9 @@ export function CartProvider({ children }) {
     }
   });
 
-  const [guestOrderCodes, setGuestOrderCodes] = useState(() => {
-    try {
-      const saved = localStorage.getItem(ORDER_CODES_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
   useEffect(() => {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
   }, [items]);
-
-  useEffect(() => {
-    localStorage.setItem(ORDER_CODES_KEY, JSON.stringify(guestOrderCodes));
-  }, [guestOrderCodes]);
 
   const addItem = useCallback((product, quantity = 1, options = null) => {
     const cartKey = buildItemKey(product.id, options);
@@ -127,12 +113,6 @@ export function CartProvider({ children }) {
     setItems([]);
   }, []);
 
-  const saveGuestOrderCode = useCallback((code) => {
-    setGuestOrderCodes((prev) =>
-      prev.includes(code) ? prev : [code, ...prev].slice(0, 20)
-    );
-  }, []);
-
   const totalItems = useMemo(
     () => items.reduce((acc, item) => acc + item.quantity, 0),
     [items]
@@ -161,13 +141,11 @@ export function CartProvider({ children }) {
         items,
         totalItems,
         totalAmount,
-        guestOrderCodes,
         addItem,
         updateQuantity,
         updateItemTemperature,
         removeItem,
         clearCart,
-        saveGuestOrderCode,
         getProductQuantity,
       }}
     >

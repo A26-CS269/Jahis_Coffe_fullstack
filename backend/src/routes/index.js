@@ -19,7 +19,7 @@ router.get('/health', async (_req, res) => {
   res.json({
     success: true,
     status: database === 'ok' ? 'ok' : 'degraded',
-    service: 'kopikita-api',
+    service: 'jahiscoffee-api',
     database,
     midtrans_configured: isMidtransConfigured(),
   });

@@ -41,7 +41,7 @@ export async function createSnapTransaction({
       order_id: orderId,
       gross_amount: grossAmount,
     },
-    enabled_payments: ['other_qris', 'gopay', 'shopeepay'],
+    enabled_payments: ['other_qris'],
     item_details: items.map((item) => ({
       id: String(item.product_id),
       price: Number(item.unit_price),
