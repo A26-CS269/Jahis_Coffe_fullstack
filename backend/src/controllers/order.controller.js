@@ -131,10 +131,13 @@ export async function listOrders(req, res) {
     `SELECT
       o.*,
       p.status AS payment_status,
+      p.payment_type,
       p.snap_token,
       p.snap_redirect_url,
       p.midtrans_order_id,
       p.paid_at,
+      COALESCE((p.raw_notification->>'customer_confirmed')::boolean, false) AS customer_confirmed_payment,
+      p.raw_notification->>'proof_image_url' AS payment_proof_url,
       COALESCE(
         json_agg(
           json_build_object(
@@ -177,46 +180,80 @@ export async function updateOrderStatus(req, res) {
   const { id } = req.params;
   const { status } = req.body;
 
-  const existingResult = await query('SELECT id, status FROM orders WHERE id = $1', [
-    id,
-  ]);
-  if (existingResult.rowCount === 0) {
+  const outcome = await withTransaction(async (client) => {
+    const existingResult = await client.query(
+      'SELECT id, order_code, total_amount, status, payment_method FROM orders WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (existingResult.rowCount === 0) {
+      return { notFound: true };
+    }
+
+    const existingOrder = existingResult.rows[0];
+    const currentStatus = existingOrder.status;
+
+    if (currentStatus === status) {
+      return { unchanged: true, order: existingOrder };
+    }
+
+    const allowedNext = ALLOWED_STATUS_TRANSITIONS[currentStatus] || [];
+    if (!allowedNext.includes(status)) {
+      return {
+        invalidTransition: true,
+        message: `Status tidak dapat diubah dari "${currentStatus}" ke "${status}"`,
+      };
+    }
+
+    const result = await client.query(
+      `UPDATE orders
+       SET status = $1, updated_at = now()
+       WHERE id = $2
+       RETURNING *`,
+      [status, id]
+    );
+
+    // Sinkronkan catatan pembayaran QRIS bila kasir mengonfirmasi pembayaran secara langsung
+    if (
+      currentStatus === 'pending_payment' &&
+      status === 'preparing' &&
+      existingOrder.payment_method === 'qris'
+    ) {
+      await client.query(
+        `INSERT INTO payments (
+           order_id, midtrans_order_id, payment_type, gross_amount, status, paid_at
+         ) VALUES ($1, $2, 'static_qris', $3, 'settlement', now())
+         ON CONFLICT (order_id) DO UPDATE SET
+           status = 'settlement',
+           paid_at = COALESCE(payments.paid_at, now()),
+           updated_at = now()`,
+        [id, `STATIC-${existingOrder.order_code}`, existingOrder.total_amount]
+      );
+    }
+
+    return { order: result.rows[0] };
+  });
+
+  if (outcome.notFound) {
     return res.status(404).json({
       success: false,
       message: 'Pesanan tidak ditemukan',
     });
   }
 
-  const currentStatus = existingResult.rows[0].status;
-  if (currentStatus === status) {
-    return res.json({
-      success: true,
-      message: 'Status pesanan sudah sesuai',
-      data: existingResult.rows[0],
-    });
-  }
-
-  const allowedNext = ALLOWED_STATUS_TRANSITIONS[currentStatus] || [];
-  if (!allowedNext.includes(status)) {
+  if (outcome.invalidTransition) {
     return res.status(400).json({
       success: false,
-      message: `Status tidak dapat diubah dari "${currentStatus}" ke "${status}"`,
+      message: outcome.message,
     });
   }
-
-  const result = await query(
-    `UPDATE orders
-     SET status = $1, updated_at = now()
-     WHERE id = $2
-     RETURNING *`,
-    [status, id]
-  );
 
   res.setHeader('Cache-Control', 'no-store');
   return res.json({
     success: true,
-    message: 'Status pesanan diperbarui',
-    data: result.rows[0],
+    message: outcome.unchanged
+      ? 'Status pesanan sudah sesuai'
+      : 'Status pesanan diperbarui',
+    data: outcome.order,
   });
 }
 

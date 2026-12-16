@@ -1,94 +1,105 @@
-# Panduan Mengganti Foto Menu & Banner JahisCoffee Secara Mandiri
+# Panduan Mengganti Foto Menu, QRIS, & Banner JahisCoffee
 
-Aplikasi **JahisCoffee** sudah mendukung **deteksi foto otomatis**. Anda cukup menaruh file foto asli (`.jpg`, `.jpeg`, `.png`, atau `.webp`) dengan nama file yang sama persis dengan *slug* menu di folder `frontend/public/images/menu/` — foto akan **otomatis menggantikan gambar ilustrasi `.svg`** tanpa perlu mengubah kode maupun database!
-
----
-
-## Cara Ganti Background Halaman Login
-
-1. Siapkan foto sendiri, disarankan landscape dengan resolusi minimal `1920x1080` px.
-2. Simpan foto sebagai salah satu nama:
-   - `frontend/public/images/login-bg.jpg`
-   - `frontend/public/images/login-bg.jpeg`
-   - `frontend/public/images/login-bg.png`
-   - `frontend/public/images/login-bg.webp`
-3. Gunakan hanya satu file `login-bg`.
-4. Refresh browser atau restart `npm run dev`.
+Aplikasi **JahisCoffee** sekarang punya **2 cara resmi** buat ganti foto menu. Keduanya sama-sama jalan dan bisa kamu pilih sesuai yang paling nyaman!
 
 ---
 
-## 1. Cara Ganti Foto Banner Utama (Hero)
-1. Siapkan foto asli kedai/kopi/barista (ukuran disarankan landscape, misal `1200x800` px).
-2. Beri nama **`hero-cafe.jpg`** (atau `.png` / `.webp`).
-3. Simpan ke folder:
-   `frontend/public/images/hero-cafe.jpg`
-4. Selesai! Website otomatis menampilkan foto asli tersebut.
+## Cara A (Paling Gampang): Upload Langsung dari Panel Kasir
+Cocok kalau mau ganti foto menu lama, upload foto untuk **menu baru**, atau pasang **gambar QRIS toko** langsung dari browser tanpa buka folder kodingan:
+
+1. Login pakai akun **Kasir** atau **Admin**, lalu buka **Panel Kasir** (`/kasir`).
+2. Masuk ke tab **Kelola Menu**.
+3. Klik tombol **Edit** pada menu yang mau diganti fotonya (atau klik **+ Tambah Menu Baru**).
+4. Di bagian **Foto Minuman**, tinggal **klik / tarik file foto** (`JPG`, `PNG`, atau `WebP`) dari laptop/HP — foto otomatis dikompres dan tersimpan di `backend/uploads/menu/`.
+5. Klik **Simpan Perubahan Menu** — selesai!
+
+> **Catatan Prioritas**: Jika sebuah menu di-upload fotonya lewat **Panel Kasir**, maka foto hasil upload kasir akan diprioritaskan tampil. Kalau ingin kembali memakai foto dari folder `public/images/menu/`, klik **Hapus foto** di modal Edit Menu lalu simpan.
+
+> **Untuk Gambar QRIS Toko (Pelanggan & Kasir)**:
+> - **Cara Web**: Buka **Panel Kasir → Tab Antrean → klik tombol `Atur QRIS Kasir`**, lalu klik **Upload Foto QRIS Toko**.
+> - **Cara Folder**: Atau cukup simpan file gambar QRIS biasa ke `frontend/public/images/qris-toko.jpg` (bisa juga `.jpeg`, `.png`, atau `.webp`). Gambar tersebut otomatis tampil saat Pembeli maupun Kasir membayar pakai QRIS!
 
 ---
 
-## 2. Cara Ganti Foto Produk Menu
-1. Siapkan foto asli minuman (rasio disarankan **4:3**, misal `800x600` px, ukuran file di bawah 500 KB agar cepat dibuka di HP).
-2. Namai file sesuai **daftar nama file (slug)** di bawah ini dengan ekstensi `.jpg` / `.jpeg` / `.png` / `.webp`.
-   - Contoh: Untuk menu **Aren Latte**, simpan file sebagai `aren-latte.jpg`.
-   - Contoh: Untuk menu **Matcha Strawberry**, simpan file sebagai `matcha-strawberry.webp`.
-3. Taruh file tersebut ke dalam folder:
-   `frontend/public/images/menu/`
-4. Jika sedang menjalankan `npm run dev`, browser akan langsung *reload* dan menampilkan foto baru. Jika untuk produksi, jalankan `npm run build` di folder `frontend`.
-5. *(Opsional)* Jika ingin database PostgreSQL juga ikut menyimpan path foto baru, jalankan `npm run seed` di folder `backend`.
+## Cara B (Cara Folder Manual — Permanen di Kode Proyek)
+Cara yang ada sebelumnya **100% masih valid & otomatis terdeteksi**! Sangat cocok kalau kamu mau menaruh foto bawaan untuk **41 menu utama** supaya ikut tersimpan rapi di repositori proyek.
+
+1. Siapkan foto asli minuman (rasio disarankan **4:3**, misal `800x600` px, format `.jpg`, `.jpeg`, `.png`, atau `.webp`).
+2. Namai file sesuai **daftar nama file (slug)** di bawah ini.
+   - Contoh: Untuk **Aren Latte**, beri nama `aren-latte.jpg` (atau `.jpeg` / `.webp` / `.png`).
+   - Contoh: Untuk **Matcha Strawberry**, beri nama `matcha-strawberry.jpeg`.
+3. Pastikan file ditaruh di dalam folder **`menu`** berikut (jangan di luar folder `menu`):
+   ```text
+   frontend/public/images/menu/
+   ```
+4. Jika `npm run dev` sedang jalan, website otomatis *reload* dan langsung menggantikan gambar `.svg` dengan foto aslimu! *(Jika untuk production, jalankan `npm run build` di folder `frontend`)*.
 
 ---
 
-## 3. Daftar Nama File (Slug) Semua 41 Menu
+## Cara Ganti Banner Utama (Hero) & Background Login
+
+### 1. Foto Banner Utama (Beranda & Tentang)
+Simpan 1 foto landscape (disarankan `1200x800` px) di folder `frontend/public/images/` (di luar folder `menu`) dengan nama:
+- `frontend/public/images/hero-cafe.jpg` *(bisa juga `.jpeg`, `.png`, atau `.webp`)*
+
+### 2. Background Halaman Login
+Simpan 1 foto landscape (disarankan `1920x1080` px) di folder `frontend/public/images/` dengan nama:
+- `frontend/public/images/login-bg.jpg` *(bisa juga `.jpeg`, `.png`, atau `.webp` — saat ini `login-bg.jpeg` sudah aktif)*
+
+---
+
+## Daftar Lengkap Nama File (Slug) 41 Menu Bawaan
+*(Taruh di dalam `frontend/public/images/menu/` — ekstensi boleh `.jpg`, `.jpeg`, `.png`, atau `.webp`)*
 
 ### Black
-- `espresso.jpg` — Espresso
-- `americano.jpg` — Americano
-- `long-black.jpg` — Long Black
+- `espresso` — Espresso *(sudah ada `espresso.jpeg`)*
+- `americano` — Americano *(sudah ada `americano.jpeg`)*
+- `long-black` — Long Black *(sudah ada `long-black.jpeg`)*
 
 ### White
-- `cappuccino.jpg` — Cappuccino
-- `coffee-latte.jpg` — Coffee Latte
-- `magic.jpg` — Magic
+- `cappuccino` — Cappuccino *(sudah ada `cappuccino.jpeg`)*
+- `coffee-latte` — Coffee Latte *(sudah ada `coffee-latte.jpeg`)*
+- `magic` — Magic *(sudah ada `magic.jpeg`)*
 
 ### Milk Based Coffee
-- `supresso.jpg` — Supresso
-- `citrus-x-limon.jpg` — Citrus X Limon
-- `aren-latte.jpg` — Aren Latte
-- `creamy-aren-latte.jpg` — Creamy Aren Latte
-- `caramel-latte.jpg` — Caramel Latte
-- `pandan-latte.jpg` — Pandan Latte
-- `vanilla-latte.jpg` — Vanilla Latte
-- `spanish.jpg` — Spanish
-- `moccacino.jpg` — Moccacino
-- `irish-latte.jpg` — Irish Latte
-- `tiramisu-latte.jpg` — Tiramisu Latte
-- `hazelnut-latte.jpg` — Hazelnut Latte
-- `pistachio-latte.jpg` — Pistachio Latte
-- `salted-caramel-latte.jpg` — Salted Caramel Latte
-- `butterscotch-latte.jpg` — Butterscotch Latte
-- `sea-salt-latte.jpg` — Sea Salt Latte
+- `supresso` — Supresso
+- `citrus-x-limon` — Citrus X Limon
+- `aren-latte` — Aren Latte
+- `creamy-aren-latte` — Creamy Aren Latte
+- `caramel-latte` — Caramel Latte
+- `pandan-latte` — Pandan Latte
+- `vanilla-latte` — Vanilla Latte
+- `spanish` — Spanish
+- `moccacino` — Moccacino
+- `irish-latte` — Irish Latte
+- `tiramisu-latte` — Tiramisu Latte
+- `hazelnut-latte` — Hazelnut Latte
+- `pistachio-latte` — Pistachio Latte
+- `salted-caramel-latte` — Salted Caramel Latte
+- `butterscotch-latte` — Butterscotch Latte
+- `sea-salt-latte` — Sea Salt Latte
 
 ### Matcha Series
-- `matcha-latte.jpg` — Matcha Latte
-- `pistachio-matcha.jpg` — Pistachio Matcha
-- `matcha-strawberry.jpg` — Matcha Strawberry
-- `matcha-berry-jam.jpg` — Matcha Berry Jam
-- `choco-matcha.jpg` — Choco Matcha
-- `matcha-oat-latte.jpg` — Matcha Oat Latte
-- `dirty-matcha.jpg` — Dirty Matcha
+- `matcha-latte` — Matcha Latte
+- `pistachio-matcha` — Pistachio Matcha
+- `matcha-strawberry` — Matcha Strawberry
+- `matcha-berry-jam` — Matcha Berry Jam
+- `choco-matcha` — Choco Matcha
+- `matcha-oat-latte` — Matcha Oat Latte
+- `dirty-matcha` — Dirty Matcha
 
 ### Milk Shake Series
-- `chocolate.jpg` — Chocolate
-- `taro.jpg` — Taro
-- `matcha.jpg` — Matcha
-- `red-velvet.jpg` — Red Velvet
-- `oreo-cream.jpg` — Oreo Cream
-- `avocado.jpg` — Avocado
-- `salted-caramel.jpg` — Salted Caramel
-- `nira.jpg` — Nira
+- `chocolate` — Chocolate
+- `taro` — Taro
+- `matcha` — Matcha
+- `red-velvet` — Red Velvet
+- `oreo-cream` — Oreo Cream
+- `avocado` — Avocado
+- `salted-caramel` — Salted Caramel
+- `nira` — Nira
 
 ### Squash Series
-- `blue-ocean.jpg` — Blue Ocean
-- `lemon.jpg` — Lemon
-- `markisa.jpg` — Markisa
-- `sirsak.jpg` — Sirsak
+- `blue-ocean` — Blue Ocean *(sudah ada `blue-ocean.jpeg`)*
+- `lemon` — Lemon *(sudah ada `lemon.jpeg`)*
+- `markisa` — Markisa *(sudah ada `markisa.jpeg`)*
+- `sirsak` — Sirsak

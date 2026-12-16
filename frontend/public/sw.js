@@ -84,13 +84,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Aset statis (CSS, JS, SVG, font): Cache-first, lalu update di background
+  // Aset statis & gambar: Stale-While-Revalidate agar saat ganti foto baru tetap langsung ter-update
   event.respondWith(
     caches.match(request).then((cached) => {
-      if (cached) {
-        return cached;
-      }
-      return fetch(request)
+      const networkFetch = fetch(request)
         .then((response) => {
           if (response && response.status === 200 && response.type === 'basic') {
             const clone = response.clone();
@@ -98,7 +95,9 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(OFFLINE_URL));
+        .catch(() => cached || caches.match(OFFLINE_URL));
+
+      return cached || networkFetch;
     })
   );
 });

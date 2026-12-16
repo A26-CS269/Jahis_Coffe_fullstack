@@ -65,6 +65,26 @@ export async function submitOrderAndPay({
   }
 
   if (paymentMethod === 'qris') {
+    let effectiveMode = 'static';
+    try {
+      const cfgRes = await apiRequest('/payments/qris-config');
+      effectiveMode = cfgRes.data?.effective_mode || 'static';
+    } catch {
+      effectiveMode = 'static';
+    }
+
+    // Mode QRIS Foto Biasa (Demo Sementara / Manual)
+    if (effectiveMode !== 'midtrans') {
+      if (showToast) {
+        showToast(
+          'Pesanan dibuat! Silakan scan gambar QRIS JahisCoffee untuk pembayaran.'
+        );
+      }
+      onNavigateOrders('', { openQrisOrderId: createdOrder.id });
+      return;
+    }
+
+    // Mode QRIS Otomatis (Midtrans Snap)
     try {
       const snapRes = await apiRequest('/payments/snap', {
         method: 'POST',
@@ -80,7 +100,9 @@ export async function submitOrderAndPay({
             onSuccess: async () => {
               await tryAutoSyncPayment(createdOrder.id);
               if (showToast) {
-                showToast('Pembayaran QRIS berhasil! Kopimu segera dibuat barista.');
+                showToast(
+                  'Pembayaran QRIS berhasil! Kopimu segera dibuat barista.'
+                );
               }
               onNavigateOrders();
             },
@@ -105,15 +127,17 @@ export async function submitOrderAndPay({
       if (showToast) {
         showToast(
           snapErr.message ||
-            'Pesanan dibuat, tetapi QRIS gagal dimuat. Silakan coba bayar ulang di halaman Pesanan.',
+            'Pesanan dibuat. Silakan lanjutkan pembayaran QRIS di halaman Pesanan.',
           'info'
         );
       }
-      onNavigateOrders(snapErr.message);
+      onNavigateOrders(snapErr.message, { openQrisOrderId: createdOrder.id });
       return;
     }
   } else if (showToast) {
-    showToast('Pesanan tunai berhasil dibuat dan langsung masuk antrean barista.');
+    showToast(
+      'Pesanan tunai berhasil dibuat dan langsung masuk antrean barista.'
+    );
   }
 
   onNavigateOrders();

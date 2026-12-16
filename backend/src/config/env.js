@@ -15,4 +15,11 @@ export const env = {
   midtransServerKey: process.env.MIDTRANS_SERVER_KEY || '',
   midtransClientKey: process.env.MIDTRANS_CLIENT_KEY || '',
   googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  chatbotApiUrl: (
+    process.env.CHATBOT_API_URL || 'https://jahis-coffee-chatbot.vercel.app'
+  ).replace(/\/+$/, ''),
+  forecastApiUrl: (
+    process.env.FORECAST_API_URL ||
+    'https://jahis-coffee-forecasting.vercel.app'
+  ).replace(/\/+$/, ''),
 };

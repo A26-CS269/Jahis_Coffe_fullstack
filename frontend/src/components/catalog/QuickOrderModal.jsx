@@ -11,12 +11,20 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
-import { formatRupiah } from '../services/api.js';
-import { submitOrderAndPay } from '../services/orderCheckout.js';
-import { getDefaultTemperature, getDrinkTempMode } from '../utils/drinkOptions.js';
-import { getProductImageUrl } from '../utils/menuImages.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useStoreStatus } from '../../context/StoreStatusContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatRupiah } from '../../services/api.js';
+import { submitOrderAndPay } from '../../services/orderCheckout.js';
+import {
+  getDefaultTemperature,
+  getDrinkTempMode,
+} from '../../utils/drinkOptions.js';
+import { getProductImageUrl } from '../../utils/menuImages.js';
+import {
+  StoreNoticeConfirmModal,
+  StoreStatusNoticeBox,
+} from '../orders/StoreStatusNoticeBox.jsx';
 
 const SUGAR_OPTIONS = ['Normal Sugar', 'Less Sugar', 'No Sugar'];
 
@@ -29,6 +37,7 @@ export default function QuickOrderModal({
   onClose,
 }) {
   const { user } = useAuth();
+  const { storeStatus } = useStoreStatus();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,22 +56,9 @@ export default function QuickOrderModal({
   const [notes, setNotes] = useState(initialNote);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showStoreNoticeModal, setShowStoreNoticeModal] = useState(false);
 
-  async function handleSubmit(e) {
-    e.preventDefault();
-    setErrorMsg('');
-
-    if (!user) {
-      onClose();
-      navigate('/masuk', { state: { from: location.pathname } });
-      return;
-    }
-
-    if (!customerName.trim()) {
-      setErrorMsg('Nama pemesan wajib diisi.');
-      return;
-    }
-
+  async function processQuickOrder() {
     const resolvedTemp =
       tempMode === 'both' ? temperature : getDefaultTemperature(product);
 
@@ -84,11 +80,15 @@ export default function QuickOrderModal({
         paymentMethod: 'qris',
         items: [directItem],
         showToast,
-        onNavigateOrders: (feedbackMsg) => {
+        onNavigateOrders: (feedbackMsg, extraState = {}) => {
           onClose();
+          const nextState = {
+            ...(feedbackMsg ? { feedback: feedbackMsg } : {}),
+            ...extraState,
+          };
           navigate(
             '/pesanan',
-            feedbackMsg ? { state: { feedback: feedbackMsg } } : undefined
+            Object.keys(nextState).length > 0 ? { state: nextState } : undefined
           );
         },
       });
@@ -97,6 +97,29 @@ export default function QuickOrderModal({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setErrorMsg('');
+
+    if (!user) {
+      onClose();
+      navigate('/masuk', { state: { from: location.pathname } });
+      return;
+    }
+
+    if (!customerName.trim()) {
+      setErrorMsg('Nama pemesan wajib diisi.');
+      return;
+    }
+
+    if (storeStatus && storeStatus.effective_status !== 'open') {
+      setShowStoreNoticeModal(true);
+      return;
+    }
+
+    await processQuickOrder();
   }
 
   return (
@@ -108,7 +131,6 @@ export default function QuickOrderModal({
         className="animate-slide-up relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-cream-50 shadow-2xl ring-1 ring-cream-200 sm:rounded-3xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Header */}
         <div className="flex items-center justify-between border-b border-cream-200 bg-white px-5 py-3.5">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-cta/25 text-espresso-900">
@@ -137,7 +159,6 @@ export default function QuickOrderModal({
           onSubmit={handleSubmit}
           className="flex-1 space-y-4 overflow-y-auto p-5"
         >
-          {/* Selected Product Summary */}
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-white p-3 ring-1 ring-cream-200">
             <div className="flex min-w-0 items-center gap-3">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream-100">
@@ -182,7 +203,6 @@ export default function QuickOrderModal({
             </div>
           </div>
 
-          {/* Hot / Ice + Sugar */}
           <div className="grid gap-3 sm:grid-cols-2">
             {tempMode === 'both' ? (
               <div>
@@ -257,7 +277,6 @@ export default function QuickOrderModal({
             )}
           </div>
 
-          {/* Nama Pemesan & Info Ambil Mandiri */}
           <div className="space-y-3 rounded-2xl bg-white p-4 ring-1 ring-cream-200">
             <div>
               <label className="mb-1 block text-[11px] font-bold text-coffee-700">
@@ -297,20 +316,22 @@ export default function QuickOrderModal({
             </div>
           </div>
 
-          {/* Metode Pembayaran: QRIS Saja */}
           <div className="flex items-center gap-3 rounded-xl bg-amber-cta/15 p-3.5 ring-1 ring-amber-cta">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-espresso-900 shadow-2xs">
               <QrCode className="h-4 w-4" />
             </div>
             <div>
               <p className="text-xs font-extrabold text-espresso-900">
-                Pembayaran QRIS Otomatis
+                Pembayaran QRIS JahisCoffee
               </p>
               <p className="text-[10px] text-coffee-700">
-                Pesanan mandiri khusus QRIS. Mau bayar Cash? Pesan langsung di kasir.
+                Pesanan mandiri menggunakan QRIS. Mau bayar Cash? Pesan langsung
+                di kasir.
               </p>
             </div>
           </div>
+
+          <StoreStatusNoticeBox storeStatus={storeStatus} />
 
           {errorMsg && (
             <div className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
@@ -318,7 +339,6 @@ export default function QuickOrderModal({
             </div>
           )}
 
-          {/* Checkout CTA */}
           <button
             type="submit"
             disabled={submitting}
@@ -328,9 +348,22 @@ export default function QuickOrderModal({
               ? 'Membuka QRIS...'
               : !user
               ? 'Masuk untuk Memesan'
-              : `Bayar QRIS Sekarang • ${formatRupiah(product.price * quantity)}`}
+              : `Bayar QRIS Sekarang • ${formatRupiah(
+                  product.price * quantity
+                )}`}
           </button>
         </form>
+
+        {showStoreNoticeModal && (
+          <StoreNoticeConfirmModal
+            storeStatus={storeStatus}
+            onCancel={() => setShowStoreNoticeModal(false)}
+            onConfirm={() => {
+              setShowStoreNoticeModal(false);
+              processQuickOrder();
+            }}
+          />
+        )}
       </div>
     </div>
   );

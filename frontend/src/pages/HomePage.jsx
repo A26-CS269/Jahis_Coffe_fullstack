@@ -9,8 +9,10 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import ProductCard from '../components/ProductCard.jsx';
+import ProductCard from '../components/catalog/ProductCard.jsx';
+import AiBaristaSection from '../components/home/AiBaristaSection.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useStoreStatus } from '../context/StoreStatusContext.jsx';
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from '../data/fallbackMenu.js';
 import { apiRequest } from '../services/api.js';
 import { getHeroImageUrl } from '../utils/menuImages.js';
@@ -35,6 +37,7 @@ const STEPS = [
 
 export default function HomePage() {
   const { user } = useAuth();
+  const { storeStatus } = useStoreStatus();
   const [categories, setCategories] = useState(FALLBACK_CATEGORIES);
   const [products, setProducts] = useState(FALLBACK_PRODUCTS);
   const [activeCategory, setActiveCategory] = useState('semua');
@@ -76,6 +79,34 @@ export default function HomePage() {
                 <Sparkles className="h-3.5 w-3.5 text-amber-cta" />
                 TERANGI JALANMU
               </span>
+              {storeStatus && (
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 backdrop-blur-xs ${
+                    storeStatus.effective_status === 'open'
+                      ? 'bg-emerald-500/20 text-emerald-200 ring-emerald-400/35'
+                      : storeStatus.effective_status === 'prayer_break'
+                      ? 'bg-amber-400/25 text-amber-200 ring-amber-300/40'
+                      : 'bg-rose-500/25 text-rose-200 ring-rose-300/40'
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      storeStatus.effective_status === 'open'
+                        ? 'bg-emerald-400'
+                        : storeStatus.effective_status === 'prayer_break'
+                        ? 'bg-amber-400'
+                        : 'bg-rose-400'
+                    }`}
+                  />
+                  {storeStatus.effective_status === 'open'
+                    ? storeStatus.is_extended_hours
+                      ? 'Sedang Buka (Jam Fleksibel)'
+                      : 'Sedang Buka • 07.00–17.00 WIB'
+                    : storeStatus.effective_status === 'prayer_break'
+                    ? 'Istirahat Sholat Sebentar'
+                    : 'Sedang Tutup (Tetap Bisa Pesan)'}
+                </span>
+              )}
               <span className="text-xs font-medium text-cream-200">
                 Halo, Selamat Datang {user ? user.name.split(' ')[0] : 'Penikmat Kopi'} 👋
               </span>
@@ -143,6 +174,9 @@ export default function HomePage() {
           </div>
         ))}
       </section>
+
+      {/* Sobat Kopi AI Barista & Prediksi Tren Menu */}
+      <AiBaristaSection />
 
       {/* Mengenal JahisCoffee (untuk Orang Awam) */}
       <section className="rounded-3xl bg-white p-5 shadow-xs ring-1 ring-cream-200 sm:p-7">

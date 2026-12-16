@@ -1,5 +1,24 @@
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
 
+export function resolveBackendAssetUrl(assetPath) {
+  if (!assetPath) return '';
+  if (
+    assetPath.startsWith('http://') ||
+    assetPath.startsWith('https://') ||
+    assetPath.startsWith('data:')
+  ) {
+    return assetPath;
+  }
+  if (assetPath.startsWith('/uploads/')) {
+    if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
+      const origin = API_BASE.replace(/\/api\/?$/, '');
+      return `${origin}${assetPath}`;
+    }
+    return assetPath;
+  }
+  return assetPath;
+}
+
 export async function apiRequest(path, options = {}) {
   const token = localStorage.getItem('kopikita_token');
   const headers = {
@@ -17,7 +36,12 @@ export async function apiRequest(path, options = {}) {
 
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(payload?.message || 'Terjadi kesalahan saat menghubungi server');
+    const firstValidationDetail = payload?.errors?.[0]?.message;
+    const errMsg =
+      firstValidationDetail && payload?.message === 'Validasi input gagal'
+        ? firstValidationDetail
+        : payload?.message || 'Terjadi kesalahan saat menghubungi server';
+    throw new Error(errMsg);
   }
 
   return payload;

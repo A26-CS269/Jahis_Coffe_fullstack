@@ -20,7 +20,10 @@ function scanRealPhotos() {
     for (const ext of [...REAL_IMAGE_EXTS].reverse()) {
       for (const file of files) {
         if (path.extname(file).toLowerCase() === ext) {
-          const slug = path.basename(file, path.extname(file));
+          const slug = path
+            .basename(file, path.extname(file))
+            .toLowerCase()
+            .replace(/_/g, '-');
           menuPhotos[slug] = `/images/menu/${file}`;
         }
       }
@@ -43,7 +46,18 @@ function scanRealPhotos() {
     }
   }
 
-  return { menuPhotos, heroImage, loginBackground };
+  let qrisImage = '';
+  for (const base of ['qris-toko', 'qris-jahis', 'qris']) {
+    for (const ext of REAL_IMAGE_EXTS) {
+      if (fs.existsSync(path.join(imagesRoot, `${base}${ext}`))) {
+        qrisImage = `/images/${base}${ext}`;
+        break;
+      }
+    }
+    if (qrisImage) break;
+  }
+
+  return { menuPhotos, heroImage, loginBackground, qrisImage };
 }
 
 function jahisPhotoManifestPlugin() {
@@ -54,8 +68,9 @@ function jahisPhotoManifestPlugin() {
     },
     load(id) {
       if (id === RESOLVED_VIRTUAL_ID) {
-        const { menuPhotos, heroImage, loginBackground } = scanRealPhotos();
-        return `export const menuPhotos = ${JSON.stringify(menuPhotos)};\nexport const heroImage = ${JSON.stringify(heroImage)};\nexport const loginBackground = ${JSON.stringify(loginBackground)};`;
+        const { menuPhotos, heroImage, loginBackground, qrisImage } =
+          scanRealPhotos();
+        return `export const menuPhotos = ${JSON.stringify(menuPhotos)};\nexport const heroImage = ${JSON.stringify(heroImage)};\nexport const loginBackground = ${JSON.stringify(loginBackground)};\nexport const qrisImage = ${JSON.stringify(qrisImage)};`;
       }
     },
     configureServer(server) {
@@ -70,6 +85,7 @@ function jahisPhotoManifestPlugin() {
         }
       };
       server.watcher.on('add', reloadIfImage);
+      server.watcher.on('change', reloadIfImage);
       server.watcher.on('unlink', reloadIfImage);
     },
   };
@@ -81,6 +97,10 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
+        target: 'http://localhost:4000',
+        changeOrigin: true,
+      },
+      '/uploads': {
         target: 'http://localhost:4000',
         changeOrigin: true,
       },

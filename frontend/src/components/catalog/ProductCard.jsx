@@ -1,16 +1,25 @@
-import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, Star, Zap } from 'lucide-react';
+import {
+  Coffee,
+  Flame,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Snowflake,
+  Star,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
-import { useCart } from '../context/CartContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
-import { formatRupiah } from '../services/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useCart } from '../../context/CartContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatRupiah } from '../../services/api.js';
 import {
   buildDefaultDrinkOptions,
   getDefaultTemperature,
   getDrinkTempMode,
-} from '../utils/drinkOptions.js';
-import { getProductImageUrl } from '../utils/menuImages.js';
+} from '../../utils/drinkOptions.js';
+import { getProductImageUrl } from '../../utils/menuImages.js';
 import ProductDetailModal from './ProductDetailModal.jsx';
 import QuickOrderModal from './QuickOrderModal.jsx';
 
@@ -30,7 +39,8 @@ export default function ProductCard({ product }) {
   );
 
   const totalQtyInCart = getProductQuantity(product.id);
-  const activeTemp = tempMode === 'both' ? selectedTemp : getDefaultTemperature(product);
+  const activeTemp =
+    tempMode === 'both' ? selectedTemp : getDefaultTemperature(product);
   const matchingLine = items.find(
     (i) =>
       i.id === product.id &&
@@ -52,7 +62,8 @@ export default function ProductCard({ product }) {
     if (!ensureLoggedIn()) return;
     const options = buildDefaultDrinkOptions(product, activeTemp);
     addItem(product, 1, options);
-    const label = options.temperature === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
+    const label =
+      options.temperature === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
     showToast(`${product.name} • ${label} ditambahkan ke keranjang`);
   }
 
@@ -135,7 +146,6 @@ export default function ProductCard({ product }) {
         </div>
 
         <div className="mt-2.5 space-y-2 border-t border-cream-100 pt-2.5">
-          {/* Pilihan Ice / Hot langsung di kartu untuk menu yang tersedia keduanya */}
           {tempMode === 'both' && (
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-cream-100/80 p-0.5">
               <button
@@ -166,7 +176,7 @@ export default function ProductCard({ product }) {
           )}
 
           <div className="flex items-center justify-between gap-1.5">
-            <span className="whitespace-nowrap text-[13px] font-extrabold text-espresso-900 sm:text-sm">
+            <span className="text-[13px] font-extrabold whitespace-nowrap text-espresso-900 sm:text-sm">
               {formatRupiah(product.price)}
             </span>
 
@@ -199,7 +209,7 @@ export default function ProductCard({ product }) {
             <button
               type="button"
               onClick={handleQuickAdd}
-              className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-cream-100 px-2 py-2 text-[11px] font-bold text-espresso-900 transition hover:bg-cream-200 active:scale-95"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-cream-100 px-2 py-2 text-[11px] font-bold whitespace-nowrap text-espresso-900 transition hover:bg-cream-200 active:scale-95"
             >
               <ShoppingBag className="h-3 w-3 shrink-0" />
               <span>+ Keranjang</span>
@@ -211,7 +221,7 @@ export default function ProductCard({ product }) {
                 if (!ensureLoggedIn()) return;
                 setShowQuickOrder(true);
               }}
-              className="inline-flex cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-amber-cta px-2 py-2 text-[11px] font-extrabold text-espresso-900 shadow-2xs transition hover:bg-amber-hover active:scale-95"
+              className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl bg-amber-cta px-2 py-2 text-[11px] font-extrabold whitespace-nowrap text-espresso-900 shadow-2xs transition hover:bg-amber-hover active:scale-95"
             >
               <Zap className="h-3 w-3 shrink-0" />
               <span>Pesan</span>
@@ -243,7 +253,9 @@ export default function ProductCard({ product }) {
               : activeTemp
           }
           initialSugar={
-            typeof showQuickOrder === 'object' ? showQuickOrder.sugar : undefined
+            typeof showQuickOrder === 'object'
+              ? showQuickOrder.sugar
+              : undefined
           }
           initialQuantity={
             typeof showQuickOrder === 'object' ? showQuickOrder.quantity : 1

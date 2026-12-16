@@ -227,7 +227,7 @@ export default function AboutPage() {
           <div className="flex flex-wrap items-center gap-4 text-xs text-cream-200">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Clock className="h-4 w-4 text-amber-cta" />
-              Buka Setiap Hari: 08.00 – 22.00 WIB
+              Jam Formal: 07.00 – 17.00 WIB (Fleksibel / Buka Malam Masa Ujian)
             </span>
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Instagram className="h-4 w-4 text-amber-cta" />

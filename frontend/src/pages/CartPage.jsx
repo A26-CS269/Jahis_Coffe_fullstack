@@ -1,26 +1,18 @@
-import {
-  Coffee,
-  Flame,
-  Minus,
-  Plus,
-  QrCode,
-  ShoppingBag,
-  Snowflake,
-  Store,
-  Trash2,
-} from 'lucide-react';
+import { ShoppingBag, Store } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import CartItemRow from '../components/cart/CartItemRow.jsx';
+import CartSummaryPanel from '../components/cart/CartSummaryPanel.jsx';
+import { StoreNoticeConfirmModal } from '../components/orders/StoreStatusNoticeBox.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useCart } from '../context/CartContext.jsx';
+import { useStoreStatus } from '../context/StoreStatusContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
-import { formatRupiah } from '../services/api.js';
 import { submitOrderAndPay } from '../services/orderCheckout.js';
-import { getDrinkTempMode } from '../utils/drinkOptions.js';
-import { getProductImageUrl } from '../utils/menuImages.js';
 
 export default function CartPage() {
   const { user } = useAuth();
+  const { storeStatus } = useStoreStatus();
   const {
     items,
     totalItems,
@@ -37,6 +29,35 @@ export default function CartPage() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showStoreNoticeModal, setShowStoreNoticeModal] = useState(false);
+
+  async function processCheckout() {
+    setSubmitting(true);
+    try {
+      await submitOrderAndPay({
+        customerName,
+        notes,
+        paymentMethod: 'qris',
+        items,
+        onOrderCreated: () => clearCart(),
+        showToast,
+        onNavigateOrders: (feedbackMsg, extraState = {}) => {
+          const nextState = {
+            ...(feedbackMsg ? { feedback: feedbackMsg } : {}),
+            ...extraState,
+          };
+          navigate(
+            '/pesanan',
+            Object.keys(nextState).length > 0 ? { state: nextState } : undefined
+          );
+        },
+      });
+    } catch (err) {
+      setErrorMsg(err.message || 'Gagal memproses pesanan.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleCheckout(e) {
     e.preventDefault();
@@ -47,27 +68,12 @@ export default function CartPage() {
       return;
     }
 
-    setSubmitting(true);
-    try {
-      await submitOrderAndPay({
-        customerName,
-        notes,
-        paymentMethod: 'qris',
-        items,
-        onOrderCreated: () => clearCart(),
-        showToast,
-        onNavigateOrders: (feedbackMsg) => {
-          navigate(
-            '/pesanan',
-            feedbackMsg ? { state: { feedback: feedbackMsg } } : undefined
-          );
-        },
-      });
-    } catch (err) {
-      setErrorMsg(err.message || 'Gagal memproses pesanan.');
-    } finally {
-      setSubmitting(false);
+    if (storeStatus && storeStatus.effective_status !== 'open') {
+      setShowStoreNoticeModal(true);
+      return;
     }
+
+    await processCheckout();
   }
 
   return (
@@ -98,7 +104,8 @@ export default function CartPage() {
             Keranjang Masih Kosong
           </h2>
           <p className="mt-1 max-w-xs text-xs text-coffee-500">
-            Yuk pilih kopi arabika, matcha, atau milkshake favoritmu terlebih dahulu!
+            Yuk pilih kopi arabika, matcha, atau milkshake favoritmu terlebih
+            dahulu!
           </p>
           <Link
             to="/menu"
@@ -112,120 +119,19 @@ export default function CartPage() {
           onSubmit={handleCheckout}
           className="grid gap-6 lg:grid-cols-12 lg:items-start"
         >
-          {/* Left Column: Cart Items + Pickup Details */}
           <div className="space-y-5 lg:col-span-7">
-            {/* Item List */}
             <div className="space-y-3">
-              {items.map((item) => {
-                const key = item.cartKey || item.id;
-                const itemImageUrl = getProductImageUrl(item);
-
-                return (
-                  <div
-                    key={key}
-                    className="flex items-center gap-3.5 rounded-2xl bg-white p-3.5 shadow-2xs ring-1 ring-cream-200 sm:p-4"
-                  >
-                    <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-cream-100">
-                      {itemImageUrl ? (
-                        <img
-                          src={itemImageUrl}
-                          alt={item.name}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <Coffee className="h-6 w-6 text-caramel-500/70" />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-extrabold text-espresso-900">
-                        {item.name}
-                      </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        {getDrinkTempMode(item) === 'both' ? (
-                          <div className="inline-flex rounded-lg bg-cream-100 p-0.5">
-                            <button
-                              type="button"
-                              onClick={() => updateItemTemperature(key, 'Iced')}
-                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
-                                (item.options?.temperature || 'Iced') === 'Iced'
-                                  ? 'bg-white text-sky-800 shadow-2xs'
-                                  : 'text-coffee-500 hover:text-espresso-900'
-                              }`}
-                            >
-                              <Snowflake className="h-2.5 w-2.5" />
-                              Ice
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => updateItemTemperature(key, 'Hot')}
-                              className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold transition ${
-                                item.options?.temperature === 'Hot'
-                                  ? 'bg-white text-orange-800 shadow-2xs'
-                                  : 'text-coffee-500 hover:text-espresso-900'
-                              }`}
-                            >
-                              <Flame className="h-2.5 w-2.5" />
-                              Hot
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="rounded-md bg-cream-100 px-2 py-0.5 text-[10px] font-bold text-coffee-700">
-                            {getDrinkTempMode(item) === 'hot-only' ? 'Hot' : 'Ice'}
-                          </span>
-                        )}
-                        {item.options?.sugar && (
-                          <span className="text-[11px] font-medium text-coffee-500">
-                            {item.options.sugar}
-                          </span>
-                        )}
-                        {item.options?.itemNote && (
-                          <span className="truncate text-[11px] font-medium text-coffee-500">
-                            • {item.options.itemNote}
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-1 text-xs font-bold text-caramel-600">
-                        {formatRupiah(item.price)} × {item.quantity} ={' '}
-                        <span className="text-espresso-900">
-                          {formatRupiah(item.price * item.quantity)}
-                        </span>
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(key, -1)}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-cream-100 text-espresso-900 hover:bg-cream-200"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="w-6 text-center text-xs font-extrabold text-espresso-900">
-                        {item.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQuantity(key, 1)}
-                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-espresso-900 text-white hover:bg-coffee-700"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => removeItem(key)}
-                        aria-label="Hapus item"
-                        className="ml-1 cursor-pointer rounded-lg p-1.5 text-coffee-500 hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+              {items.map((item) => (
+                <CartItemRow
+                  key={item.cartKey || item.id}
+                  item={item}
+                  onUpdateQuantity={updateQuantity}
+                  onUpdateTemperature={updateItemTemperature}
+                  onRemove={removeItem}
+                />
+              ))}
             </div>
 
-            {/* Detail Pemesan & Ambil Mandiri */}
             <div className="space-y-4 rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200">
               <h2 className="text-sm font-extrabold text-espresso-900">
                 Informasi Pengambilan Mandiri
@@ -261,87 +167,35 @@ export default function CartPage() {
               <div className="flex items-start gap-2.5 rounded-xl bg-cream-50 px-3.5 py-3 text-[11px] text-coffee-700 ring-1 ring-cream-200/80">
                 <Store className="mt-0.5 h-4 w-4 shrink-0 text-caramel-600" />
                 <span>
-                  <strong>Sistem Ambil Mandiri:</strong> JahisCoffee tidak memakai
-                  nomor meja. Setelah bayar QRIS, pantau halaman{' '}
+                  <strong>Sistem Ambil Mandiri:</strong> JahisCoffee tidak
+                  memakai nomor meja. Setelah bayar QRIS, pantau halaman{' '}
                   <strong>Pesanan</strong> — jika status sudah{' '}
-                  <strong>Sudah Jadi!</strong>, silakan langsung ambil kopimu
-                  di counter bar.
+                  <strong>Sudah Jadi!</strong>, silakan langsung ambil kopimu di
+                  counter bar.
                 </span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: QRIS Payment & Sticky Summary */}
-          <div className="space-y-4 lg:sticky lg:top-24 lg:col-span-5">
-            <div className="space-y-3 rounded-2xl bg-white p-5 shadow-2xs ring-1 ring-cream-200">
-              <h2 className="text-sm font-extrabold text-espresso-900">
-                Metode Pembayaran Mandiri
-              </h2>
-
-              <div className="flex items-center gap-3 rounded-xl bg-amber-cta/15 p-3.5 ring-1 ring-amber-cta">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-espresso-900 shadow-2xs">
-                  <QrCode className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-extrabold text-espresso-900">
-                    QRIS Otomatis (Midtrans Snap)
-                  </p>
-                  <p className="text-[11px] text-coffee-700">
-                    Scan QR dengan mobile banking atau e-wallet yang mendukung
-                    QRIS. Pesanan masuk antrean setelah pembayaran berhasil.
-                  </p>
-                </div>
-              </div>
-
-              <p className="rounded-xl bg-cream-50 px-3.5 py-2.5 text-[11px] text-coffee-600 ring-1 ring-cream-200/70">
-                Ingin bayar <strong>Cash / Tunai</strong>? Silakan pesan langsung
-                ke kasir kami agar pesanan dimasukkan oleh kasir.
-              </p>
-            </div>
-
-            {errorMsg && (
-              <div className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700 ring-1 ring-red-200">
-                {errorMsg}
-              </div>
-            )}
-
-            <div className="rounded-2xl bg-espresso-900 p-5 text-white shadow-lg">
-              <div className="space-y-2 border-b border-white/10 pb-3 text-xs text-cream-200">
-                <div className="flex justify-between">
-                  <span>Jumlah Minuman</span>
-                  <span className="font-bold text-white">{totalItems} cup</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Pengambilan</span>
-                  <span className="font-bold text-white">Ambil Mandiri</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Biaya Layanan</span>
-                  <span className="font-bold text-emerald-300">Gratis</span>
-                </div>
-              </div>
-
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs font-medium text-cream-100">
-                  Total Pembayaran
-                </span>
-                <span className="text-xl font-extrabold text-amber-cta">
-                  {formatRupiah(totalAmount)}
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-4 w-full cursor-pointer rounded-xl bg-amber-cta py-3.5 text-xs font-extrabold text-espresso-900 shadow transition hover:bg-amber-hover active:scale-[0.99] disabled:opacity-60 sm:text-sm"
-              >
-                {submitting
-                  ? 'Membuka QRIS...'
-                  : 'Bayar Sekarang dengan QRIS'}
-              </button>
-            </div>
-          </div>
+          <CartSummaryPanel
+            totalItems={totalItems}
+            totalAmount={totalAmount}
+            submitting={submitting}
+            errorMsg={errorMsg}
+            storeStatus={storeStatus}
+          />
         </form>
+      )}
+
+      {showStoreNoticeModal && (
+        <StoreNoticeConfirmModal
+          storeStatus={storeStatus}
+          onCancel={() => setShowStoreNoticeModal(false)}
+          onConfirm={() => {
+            setShowStoreNoticeModal(false);
+            processCheckout();
+          }}
+        />
       )}
     </div>
   );

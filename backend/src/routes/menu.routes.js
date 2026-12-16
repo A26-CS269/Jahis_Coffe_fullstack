@@ -6,6 +6,7 @@ import {
   getProducts,
   updateProduct,
   updateProductAvailability,
+  uploadProductImage,
 } from '../controllers/menu.controller.js';
 import {
   authenticate,
@@ -19,6 +20,7 @@ import {
   productIdParamSchema,
   updateAvailabilitySchema,
   updateProductSchema,
+  uploadMenuImageSchema,
 } from '../validators/menu.validator.js';
 
 const router = Router();
@@ -29,6 +31,13 @@ router.get(
   optionalAuthenticate,
   validate(listMenuQuerySchema, 'query'),
   getProducts
+);
+router.post(
+  '/upload-image',
+  authenticate,
+  requireRole('cashier', 'admin'),
+  validate(uploadMenuImageSchema, 'body'),
+  uploadProductImage
 );
 router.patch(
   '/products/:id/availability',

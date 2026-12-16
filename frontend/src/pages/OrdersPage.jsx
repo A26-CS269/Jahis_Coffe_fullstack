@@ -1,65 +1,37 @@
-import {
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Coffee,
-  QrCode,
-  Receipt,
-  RefreshCw,
-  Sparkles,
-} from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { AlertCircle, Receipt, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { apiRequest, formatRupiah, loadMidtransSnap } from '../services/api.js';
-
-const STATUS_LABELS = {
-  pending_payment: {
-    label: 'Belum Bayar',
-    color: 'bg-amber-100 text-amber-900',
-    step: 0,
-  },
-  preparing: {
-    label: 'Sedang Dibuat',
-    color: 'bg-blue-100 text-blue-900',
-    step: 1,
-  },
-  ready: {
-    label: 'Sudah Jadi! Tinggal Ambil',
-    color: 'bg-emerald-100 text-emerald-900',
-    step: 2,
-  },
-  completed: {
-    label: 'Sudah Diambil',
-    color: 'bg-cream-200 text-coffee-900',
-    step: 3,
-  },
-  cancelled: {
-    label: 'Dibatalkan',
-    color: 'bg-red-100 text-red-800',
-    step: -1,
-  },
-};
-
-const PROGRESS_STEPS = ['Bayar', 'Dibuat', 'Sudah Jadi', 'Diambil'];
-
-function formatDateTime(iso) {
-  if (!iso) return '';
-  return new Intl.DateTimeFormat('id-ID', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
-}
+import CustomerOrderCard from '../components/orders/CustomerOrderCard.jsx';
+import CustomerQrisModal from '../components/orders/CustomerQrisModal.jsx';
+import { StoreStatusNoticeBox } from '../components/orders/StoreStatusNoticeBox.jsx';
+import { useStoreStatus } from '../context/StoreStatusContext.jsx';
+import { apiRequest, loadMidtransSnap } from '../services/api.js';
 
 export default function OrdersPage() {
   const location = useLocation();
+  const { storeStatus } = useStoreStatus();
+  const autoOpenedOrderRef = useRef(null);
 
   const [orders, setOrders] = useState([]);
+  const [qrisConfig, setQrisConfig] = useState({
+    effective_mode: 'static',
+    static_qris_url: null,
+    merchant_name: 'JahisCoffee',
+  });
+  const [staticQrisOrder, setStaticQrisOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [syncingId, setSyncingId] = useState(null);
   const [feedback, setFeedback] = useState(location.state?.feedback || '');
+
+  const fetchQrisConfig = useCallback(async () => {
+    try {
+      const res = await apiRequest('/payments/qris-config');
+      if (res.data) setQrisConfig(res.data);
+    } catch {
+      // Gunakan fallback mode static bila gagal
+    }
+  }, []);
 
   const fetchOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoading(true);
@@ -85,9 +57,22 @@ export default function OrdersPage() {
 
   useEffect(() => {
     fetchOrders();
-  }, [fetchOrders]);
+    fetchQrisConfig();
+  }, [fetchOrders, fetchQrisConfig]);
 
-  // Auto-refresh & auto-sync QRIS setiap 10 detik bila masih ada pesanan aktif
+  // Buka otomatis modal gambar QRIS setelah checkout mandiri mode QRIS Foto Biasa
+  useEffect(() => {
+    const targetId = location.state?.openQrisOrderId;
+    if (!targetId || autoOpenedOrderRef.current === targetId) return;
+    const found = orders.find(
+      (o) => o.id === targetId && o.status === 'pending_payment'
+    );
+    if (found && qrisConfig.effective_mode !== 'midtrans') {
+      autoOpenedOrderRef.current = targetId;
+      setStaticQrisOrder(found);
+    }
+  }, [location.state?.openQrisOrderId, orders, qrisConfig.effective_mode]);
+
   useEffect(() => {
     const hasActive = orders.some((o) =>
       ['pending_payment', 'preparing', 'ready'].includes(o.status)
@@ -95,24 +80,26 @@ export default function OrdersPage() {
     if (!hasActive) return undefined;
 
     const timer = window.setInterval(async () => {
-      const pendingQrisOrders = orders.filter(
-        (o) =>
-          o.payment_method === 'qris' &&
-          o.status === 'pending_payment' &&
-          o.snap_token
-      );
-      if (pendingQrisOrders.length > 0) {
-        await Promise.allSettled(
-          pendingQrisOrders.map((o) =>
-            apiRequest(`/payments/${o.id}/sync`, { method: 'POST' })
-          )
+      if (qrisConfig.effective_mode === 'midtrans') {
+        const pendingQrisOrders = orders.filter(
+          (o) =>
+            o.payment_method === 'qris' &&
+            o.status === 'pending_payment' &&
+            o.snap_token
         );
+        if (pendingQrisOrders.length > 0) {
+          await Promise.allSettled(
+            pendingQrisOrders.map((o) =>
+              apiRequest(`/payments/${o.id}/sync`, { method: 'POST' })
+            )
+          );
+        }
       }
       fetchOrders({ silent: true });
     }, 10000);
 
     return () => window.clearInterval(timer);
-  }, [orders, fetchOrders]);
+  }, [orders, fetchOrders, qrisConfig.effective_mode]);
 
   async function handleFallbackSync(orderId) {
     setSyncingId(orderId);
@@ -130,7 +117,12 @@ export default function OrdersPage() {
     }
   }
 
-  async function handlePayWithSnap(order) {
+  async function handlePayQris(order) {
+    if (qrisConfig.effective_mode !== 'midtrans') {
+      setStaticQrisOrder(order);
+      return;
+    }
+
     try {
       let token = order.snap_token;
       let redirectUrl = order.snap_redirect_url;
@@ -148,7 +140,7 @@ export default function OrdersPage() {
         try {
           await apiRequest(`/payments/${order.id}/sync`, { method: 'POST' });
         } catch {
-          // Abaikan jika transaksi belum selesai
+          // Abaikan bila transaksi belum selesai
         }
         await fetchOrders({ silent: true });
       };
@@ -192,7 +184,9 @@ export default function OrdersPage() {
             onClick={() => fetchOrders()}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white px-3 py-2 text-xs font-bold text-espresso-900 ring-1 ring-cream-200 hover:bg-cream-100"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`}
+            />
             Muat Ulang
           </button>
 
@@ -210,6 +204,8 @@ export default function OrdersPage() {
           {feedback}
         </div>
       )}
+
+      <StoreStatusNoticeBox storeStatus={storeStatus} />
 
       {errorMsg && (
         <div className="flex items-center gap-2 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-700 ring-1 ring-red-200">
@@ -236,8 +232,8 @@ export default function OrdersPage() {
             Belum ada pesanan aktif
           </h2>
           <p className="mt-1 max-w-xs text-xs text-coffee-500">
-            Pesan kopi atau matcha favoritmu, lalu pantau status jadinya langsung
-            di halaman ini.
+            Pesan kopi atau matcha favoritmu, lalu pantau status jadinya
+            langsung di halaman ini.
           </p>
           <Link
             to="/menu"
@@ -248,192 +244,26 @@ export default function OrdersPage() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {orders.map((order) => {
-            const badge = STATUS_LABELS[order.status] || {
-              label: order.status,
-              color: 'bg-cream-100 text-coffee-900',
-              step: 0,
-            };
-            const isPendingQris =
-              order.payment_method === 'qris' &&
-              order.status === 'pending_payment';
-            const isReady = order.status === 'ready';
-            const isPreparing = order.status === 'preparing';
-
-            return (
-              <article
-                key={order.id}
-                className={`flex flex-col justify-between rounded-2xl bg-white p-5 shadow-2xs ring-1 transition ${
-                  isReady
-                    ? 'ring-2 ring-emerald-500 shadow-md'
-                    : 'ring-cream-200'
-                }`}
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-extrabold text-espresso-900">
-                        {order.order_code}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-coffee-500">
-                        {order.customer_name} • Ambil Mandiri •{' '}
-                        {formatDateTime(order.created_at)}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${badge.color}`}
-                    >
-                      {badge.label}
-                    </span>
-                  </div>
-
-                  {/* Highlight Banner Status Sudah Jadi / Sedang Dibuat */}
-                  {isReady && (
-                    <div className="mt-3.5 flex items-start gap-2.5 rounded-xl bg-emerald-50 p-3 text-emerald-950 ring-1 ring-emerald-300">
-                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                      <div>
-                        <p className="text-xs font-extrabold">
-                          Kopi Kamu Sudah Jadi! Tinggal Ambil
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-emerald-800">
-                          Silakan menuju counter bar JahisCoffee dan tunjukkan kode{' '}
-                          <strong>{order.order_code}</strong>.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {isPreparing && (
-                    <div className="mt-3.5 flex items-start gap-2.5 rounded-xl bg-blue-50 p-3 text-blue-950 ring-1 ring-blue-200">
-                      <Coffee className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
-                      <div>
-                        <p className="text-xs font-extrabold">
-                          Kopi Belum Jadi — Sedang Dibuat Barista
-                        </p>
-                        <p className="mt-0.5 text-[11px] text-blue-800">
-                          Mohon tunggu sebentar ya, status akan otomatis berubah saat
-                          sudah siap diambil.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Visual Progress Stepper */}
-                  {badge.step >= 0 && (
-                    <div className="mt-4 grid grid-cols-4 gap-1.5">
-                      {PROGRESS_STEPS.map((label, idx) => {
-                        const active = idx <= badge.step;
-                        return (
-                          <div key={label} className="space-y-1">
-                            <div
-                              className={`h-1.5 rounded-full transition ${
-                                isReady && idx === 2
-                                  ? 'bg-emerald-500'
-                                  : active
-                                  ? 'bg-amber-cta'
-                                  : 'bg-cream-200'
-                              }`}
-                            />
-                            <p
-                              className={`text-center text-[10px] font-bold ${
-                                isReady && idx === 2
-                                  ? 'text-emerald-700'
-                                  : active
-                                  ? 'text-espresso-900'
-                                  : 'text-coffee-500/70'
-                              }`}
-                            >
-                              {label}
-                            </p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <ul className="mt-4 space-y-1.5 border-t border-cream-100 pt-3 text-xs text-coffee-700">
-                    {(order.items || []).map((item, idx) => (
-                      <li key={item.id || idx} className="flex justify-between gap-2">
-                        <span>
-                          <strong className="text-espresso-900">
-                            {item.quantity}x
-                          </strong>{' '}
-                          {item.product_name}
-                        </span>
-                        <span className="font-semibold text-espresso-900">
-                          {formatRupiah(item.subtotal)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {order.notes && (
-                    <p className="mt-3 rounded-xl bg-cream-50 px-3 py-2 text-[11px] text-coffee-700 ring-1 ring-cream-200/70">
-                      <span className="font-bold text-espresso-900">Catatan:</span>{' '}
-                      {order.notes}
-                    </p>
-                  )}
-                </div>
-
-                <div className="mt-4 border-t border-cream-100 pt-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-coffee-500">
-                      Total (
-                      {order.payment_method === 'qris'
-                        ? 'QRIS'
-                        : 'Tunai di Kasir'}
-                      )
-                    </span>
-                    <span className="text-base font-extrabold text-espresso-900">
-                      {formatRupiah(order.total_amount)}
-                    </span>
-                  </div>
-
-                  {isPendingQris && (
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handlePayWithSnap(order)}
-                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-cta px-3 py-2.5 text-xs font-extrabold text-espresso-900 hover:bg-amber-hover"
-                      >
-                        <QrCode className="h-3.5 w-3.5" />
-                        Bayar QRIS
-                      </button>
-                      <button
-                        type="button"
-                        disabled={syncingId === order.id}
-                        onClick={() => handleFallbackSync(order.id)}
-                        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-cream-100 px-3 py-2.5 text-xs font-bold text-espresso-900 hover:bg-cream-200 disabled:opacity-60"
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${
-                            syncingId === order.id ? 'animate-spin' : ''
-                          }`}
-                        />
-                        Cek Status
-                      </button>
-                    </div>
-                  )}
-
-                  {order.payment_status === 'settlement' && (
-                    <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      Pembayaran QRIS otomatis terverifikasi
-                    </div>
-                  )}
-
-                  {order.payment_method === 'cashier' &&
-                    order.status !== 'cancelled' && (
-                      <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-coffee-700">
-                        <Clock className="h-3.5 w-3.5 text-caramel-600" />
-                        Dipesan &amp; dibayar tunai melalui kasir
-                      </div>
-                    )}
-                </div>
-              </article>
-            );
-          })}
+          {orders.map((order) => (
+            <CustomerOrderCard
+              key={order.id}
+              order={order}
+              qrisMode={qrisConfig.effective_mode}
+              isSyncing={syncingId === order.id}
+              onPayQris={handlePayQris}
+              onFallbackSync={handleFallbackSync}
+            />
+          ))}
         </div>
+      )}
+
+      {staticQrisOrder && (
+        <CustomerQrisModal
+          order={staticQrisOrder}
+          qrisConfig={qrisConfig}
+          onConfirmed={() => fetchOrders({ silent: true })}
+          onClose={() => setStaticQrisOrder(null)}
+        />
       )}
     </div>
   );

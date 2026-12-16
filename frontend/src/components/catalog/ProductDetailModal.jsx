@@ -1,12 +1,24 @@
-import { Coffee, Flame, Minus, Plus, ShoppingBag, Snowflake, X, Zap } from 'lucide-react';
+import {
+  Coffee,
+  Flame,
+  Minus,
+  Plus,
+  ShoppingBag,
+  Snowflake,
+  X,
+  Zap,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext.jsx';
-import { useCart } from '../context/CartContext.jsx';
-import { useToast } from '../context/ToastContext.jsx';
-import { formatRupiah } from '../services/api.js';
-import { getDefaultTemperature, getDrinkTempMode } from '../utils/drinkOptions.js';
-import { getProductImageUrl } from '../utils/menuImages.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useCart } from '../../context/CartContext.jsx';
+import { useToast } from '../../context/ToastContext.jsx';
+import { formatRupiah } from '../../services/api.js';
+import {
+  getDefaultTemperature,
+  getDrinkTempMode,
+} from '../../utils/drinkOptions.js';
+import { getProductImageUrl } from '../../utils/menuImages.js';
 
 const SUGAR_OPTIONS = ['Normal Sugar', 'Less Sugar', 'No Sugar'];
 
@@ -56,7 +68,9 @@ export default function ProductDetailModal({
     };
     addItem(product, quantity, options);
     const label = resolvedTemp === 'Hot' ? 'Panas (Hot)' : 'Dingin (Ice)';
-    showToast(`${quantity}x ${product.name} • ${label} ditambahkan ke keranjang`);
+    showToast(
+      `${quantity}x ${product.name} • ${label} ditambahkan ke keranjang`
+    );
     onClose();
   }
 
@@ -78,7 +92,6 @@ export default function ProductDetailModal({
           <X className="h-4 w-4" />
         </button>
 
-        {/* Image Header */}
         <div className="relative flex h-44 w-full shrink-0 items-center justify-center bg-cream-100 sm:h-48">
           {imageUrl ? (
             <img
@@ -94,7 +107,6 @@ export default function ProductDetailModal({
           </span>
         </div>
 
-        {/* Form Body */}
         <form
           onSubmit={handleAddToCart}
           className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6"
@@ -230,8 +242,8 @@ export default function ProductDetailModal({
                 type="submit"
                 className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-espresso-900 px-3 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-coffee-700 active:scale-[0.99]"
               >
-                <ShoppingBag className="h-3.5 w-3.5 text-amber-cta" />
-                + Keranjang
+                <ShoppingBag className="h-3.5 w-3.5 text-amber-cta" />+
+                Keranjang
               </button>
 
               {onDirectOrder && (

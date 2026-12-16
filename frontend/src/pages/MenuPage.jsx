@@ -1,6 +1,6 @@
 import { Coffee, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import ProductCard from '../components/ProductCard.jsx';
+import ProductCard from '../components/catalog/ProductCard.jsx';
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from '../data/fallbackMenu.js';
 import { apiRequest } from '../services/api.js';
 

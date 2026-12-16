@@ -5,6 +5,7 @@ import LoadingScreen from './components/LoadingScreen.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { CartProvider } from './context/CartContext.jsx';
+import { StoreStatusProvider } from './context/StoreStatusContext.jsx';
 import { ToastProvider } from './context/ToastContext.jsx';
 
 const HomePage = lazy(() => import('./pages/HomePage.jsx'));
@@ -20,8 +21,9 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <AuthProvider>
-          <CartProvider>
-            <Suspense fallback={<LoadingScreen />}>
+          <StoreStatusProvider>
+            <CartProvider>
+              <Suspense fallback={<LoadingScreen />}>
               <Routes>
                 <Route element={<Layout />}>
                   <Route path="/" element={<HomePage />} />
@@ -55,8 +57,9 @@ export default function App() {
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Route>
               </Routes>
-            </Suspense>
-          </CartProvider>
+              </Suspense>
+            </CartProvider>
+          </StoreStatusProvider>
         </AuthProvider>
       </ToastProvider>
     </BrowserRouter>
