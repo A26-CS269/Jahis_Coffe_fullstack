@@ -1,0 +1,2 @@
+Taruh file foto-foto suasana kafe (.jpg / .jpeg / .png / .webp) langsung di dalam folder ini (frontend/public/images/cafe/).
+Otomatis muncul di halaman Tentang Jahis (/tentang)!

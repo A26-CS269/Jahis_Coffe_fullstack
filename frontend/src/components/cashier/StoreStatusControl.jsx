@@ -1,4 +1,5 @@
 import {
+  Camera,
   CheckCircle2,
   Clock,
   MessageSquareText,
@@ -9,6 +10,8 @@ import {
 import { useEffect, useState } from 'react';
 import { useStoreStatus } from '../../context/StoreStatusContext.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
+import { apiRequest } from '../../services/api.js';
+import CafeGalleryManagerModal from '../about/CafeGalleryManagerModal.jsx';
 
 const MODE_BUTTONS = [
   {
@@ -51,6 +54,20 @@ export default function StoreStatusControl() {
   const { storeStatus, updatingStatus, changeStoreStatus } = useStoreStatus();
   const { showToast } = useToast();
   const [noteInput, setNoteInput] = useState(storeStatus?.custom_note || '');
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [cafePhotos, setCafePhotos] = useState([]);
+
+  async function handleOpenCafeGallery() {
+    setGalleryOpen(true);
+    try {
+      const res = await apiRequest('/store/gallery');
+      if (Array.isArray(res.data)) {
+        setCafePhotos(res.data);
+      }
+    } catch {
+      // Abaikan bila belum termuat
+    }
+  }
 
   useEffect(() => {
     setNoteInput(storeStatus?.custom_note || '');
@@ -107,12 +124,23 @@ export default function StoreStatusControl() {
           </p>
         </div>
 
-        <span
-          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ring-1 ${statusPill.cls}`}
-        >
-          <span className={`h-2 w-2 rounded-full ${statusPill.dot}`} />
-          Status Live: {statusPill.text}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleOpenCafeGallery}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cream-100 px-3 py-1 text-xs font-extrabold text-espresso-900 ring-1 ring-cream-200 transition hover:bg-amber-cta/25 hover:ring-amber-cta"
+          >
+            <Camera className="h-3.5 w-3.5 text-caramel-600" />
+            Foto Kafe (Tentang Jahis)
+          </button>
+
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ring-1 ${statusPill.cls}`}
+          >
+            <span className={`h-2 w-2 rounded-full ${statusPill.dot}`} />
+            Status Live: {statusPill.text}
+          </span>
+        </div>
       </div>
 
       {/* 4 Quick Status Mode Buttons */}
@@ -208,6 +236,13 @@ export default function StoreStatusControl() {
           ))}
         </div>
       </div>
+      {galleryOpen && (
+        <CafeGalleryManagerModal
+          photos={cafePhotos}
+          onPhotosChange={(nextList) => setCafePhotos(nextList)}
+          onClose={() => setGalleryOpen(false)}
+        />
+      )}
     </div>
   );
 }

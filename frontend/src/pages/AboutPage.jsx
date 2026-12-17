@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  Camera,
   Clock,
   Coffee,
   HeartHandshake,
@@ -10,8 +11,17 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getHeroImageUrl } from '../utils/menuImages.js';
+import CafeGalleryManagerModal from '../components/about/CafeGalleryManagerModal.jsx';
+import CafeGallerySection from '../components/about/CafeGallerySection.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
+import { apiRequest, resolveBackendAssetUrl } from '../services/api.js';
+import {
+  getHeroImageUrl,
+  getLoginBackgroundUrl,
+  getStaticCafePhotos,
+} from '../utils/menuImages.js';
 
 const HIGHLIGHTS = [
   {
@@ -44,7 +54,49 @@ const MENU_SERIES = [
 ];
 
 export default function AboutPage() {
-  const heroImageUrl = getHeroImageUrl();
+  const { isStaff } = useAuth();
+  const staticCafePhotos = useMemo(() => getStaticCafePhotos(), []);
+  const [uploadedPhotos, setUploadedPhotos] = useState([]);
+  const [loadingGallery, setLoadingGallery] = useState(true);
+  const [showGalleryModal, setShowGalleryModal] = useState(false);
+
+  const loadGallery = useCallback(async () => {
+    setLoadingGallery(true);
+    try {
+      const res = await apiRequest('/store/gallery');
+      if (Array.isArray(res.data)) {
+        setUploadedPhotos(res.data);
+      }
+    } catch {
+      // Gunakan fallback bila server belum merespons
+    } finally {
+      setLoadingGallery(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadGallery();
+  }, [loadGallery]);
+
+  const combinedGallery = useMemo(
+    () => [...uploadedPhotos, ...staticCafePhotos],
+    [uploadedPhotos, staticCafePhotos]
+  );
+
+  const heroImageUrl = useMemo(() => {
+    const webFeatured = uploadedPhotos.find((p) => p.is_featured);
+    if (webFeatured?.image_url) {
+      return resolveBackendAssetUrl(webFeatured.image_url);
+    }
+    const baseHero = getHeroImageUrl();
+    if (baseHero && !baseHero.endsWith('.svg')) {
+      return baseHero;
+    }
+    if (combinedGallery[0]?.image_url) {
+      return resolveBackendAssetUrl(combinedGallery[0].image_url);
+    }
+    return getLoginBackgroundUrl() || baseHero;
+  }, [uploadedPhotos, combinedGallery]);
 
   return (
     <div className="space-y-8 sm:space-y-10">
@@ -52,10 +104,23 @@ export default function AboutPage() {
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-espresso-950 via-espresso-900 to-caramel-600 text-white shadow-xl">
         <div className="grid items-center gap-6 p-6 sm:p-8 lg:grid-cols-12 lg:gap-8 lg:p-10">
           <div className="space-y-4 lg:col-span-7">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-xs">
-              <Sparkles className="h-3.5 w-3.5 text-amber-cta" />
-              Mengenal JahisCoffee
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold tracking-wider uppercase backdrop-blur-xs">
+                <Sparkles className="h-3.5 w-3.5 text-amber-cta" />
+                Mengenal JahisCoffee
+              </span>
+
+              {isStaff && (
+                <button
+                  type="button"
+                  onClick={() => setShowGalleryModal(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-amber-cta px-3 py-1 text-[11px] font-extrabold text-espresso-900 shadow-xs transition hover:bg-amber-hover"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Kelola Foto Kafe
+                </button>
+              )}
+            </div>
 
             <h1 className="font-display text-2xl leading-tight font-bold sm:text-4xl">
               Apa Itu <span className="text-amber-cta">JahisCoffee</span>?
@@ -94,6 +159,14 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      {/* Galeri Foto & Suasana Kafe */}
+      <CafeGallerySection
+        photos={combinedGallery}
+        loading={loadingGallery}
+        isStaff={isStaff}
+        onOpenManager={() => setShowGalleryModal(true)}
+      />
 
       {/* Why JahisCoffee */}
       <section className="space-y-4">
@@ -258,6 +331,13 @@ export default function AboutPage() {
           </Link>
         </div>
       </section>
+      {showGalleryModal && (
+        <CafeGalleryManagerModal
+          photos={combinedGallery}
+          onPhotosChange={(nextUploaded) => setUploadedPhotos(nextUploaded)}
+          onClose={() => setShowGalleryModal(false)}
+        />
+      )}
     </div>
   );
 }

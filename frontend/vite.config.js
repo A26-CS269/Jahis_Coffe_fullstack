@@ -57,7 +57,36 @@ function scanRealPhotos() {
     if (qrisImage) break;
   }
 
-  return { menuPhotos, heroImage, loginBackground, qrisImage };
+  const cafeDir = path.join(imagesRoot, 'cafe');
+  const cafePhotos = [];
+  if (fs.existsSync(cafeDir)) {
+    const cafeFiles = fs
+      .readdirSync(cafeDir)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    for (const file of cafeFiles) {
+      const ext = path.extname(file).toLowerCase();
+      if (REAL_IMAGE_EXTS.includes(ext)) {
+        const cleanedBase = path
+          .basename(file, path.extname(file))
+          .replace(/^\d+\s*[-_.]+\s*/, '')
+          .replace(/[-_]+/g, ' ')
+          .trim();
+        const caption = cleanedBase
+          ? cleanedBase.replace(/\b\w/g, (c) => c.toUpperCase())
+          : 'Suasana JahisCoffee';
+        cafePhotos.push({
+          id: `static-cafe-${file}`,
+          image_url: `/images/cafe/${file}`,
+          caption,
+          tag: 'Suasana Kafe',
+          is_featured: cafePhotos.length === 0,
+          is_static: true,
+        });
+      }
+    }
+  }
+
+  return { menuPhotos, heroImage, loginBackground, qrisImage, cafePhotos };
 }
 
 function jahisPhotoManifestPlugin() {
@@ -68,9 +97,14 @@ function jahisPhotoManifestPlugin() {
     },
     load(id) {
       if (id === RESOLVED_VIRTUAL_ID) {
-        const { menuPhotos, heroImage, loginBackground, qrisImage } =
-          scanRealPhotos();
-        return `export const menuPhotos = ${JSON.stringify(menuPhotos)};\nexport const heroImage = ${JSON.stringify(heroImage)};\nexport const loginBackground = ${JSON.stringify(loginBackground)};\nexport const qrisImage = ${JSON.stringify(qrisImage)};`;
+        const {
+          menuPhotos,
+          heroImage,
+          loginBackground,
+          qrisImage,
+          cafePhotos,
+        } = scanRealPhotos();
+        return `export const menuPhotos = ${JSON.stringify(menuPhotos)};\nexport const heroImage = ${JSON.stringify(heroImage)};\nexport const loginBackground = ${JSON.stringify(loginBackground)};\nexport const qrisImage = ${JSON.stringify(qrisImage)};\nexport const cafePhotos = ${JSON.stringify(cafePhotos)};`;
       }
     },
     configureServer(server) {

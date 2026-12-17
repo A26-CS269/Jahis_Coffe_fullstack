@@ -10,7 +10,12 @@ import apiRoutes from './routes/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.resolve(__dirname, '../uploads');
-const ALLOWED_UPLOAD_FOLDERS = new Set(['menu', 'qris', 'qris-proofs']);
+const ALLOWED_UPLOAD_FOLDERS = new Set([
+  'menu',
+  'qris',
+  'qris-proofs',
+  'cafe',
+]);
 
 const app = express();
 

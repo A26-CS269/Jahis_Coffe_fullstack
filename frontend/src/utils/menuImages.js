@@ -1,4 +1,5 @@
 import {
+  cafePhotos,
   heroImage,
   loginBackground,
   menuPhotos,
@@ -41,4 +42,8 @@ export function getResolvedQrisImageUrl(qrisConfig) {
     return resolveBackendAssetUrl(qrisConfig.static_qris_url);
   }
   return qrisImage || '';
+}
+
+export function getStaticCafePhotos() {
+  return Array.isArray(cafePhotos) ? cafePhotos : [];
 }
