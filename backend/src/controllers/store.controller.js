@@ -1,10 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getAppSetting, setAppSetting } from '../config/appStorage.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_ROOT = path.resolve(__dirname, '../../uploads');
 const STORE_STATUS_FILE = path.join(UPLOADS_ROOT, 'store-status.json');
+const STORE_STATUS_KEY = 'store_status';
 
 const REGULAR_OPEN_TIME = '07:00';
 const REGULAR_CLOSE_TIME = '17:00';
@@ -28,10 +30,13 @@ function getJakartaClockMinutes() {
 }
 
 async function readSavedStoreConfig() {
+  const validModes = ['auto', 'open', 'prayer_break', 'closed'];
   try {
-    const raw = await fs.readFile(STORE_STATUS_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
-    const validModes = ['auto', 'open', 'prayer_break', 'closed'];
+    let parsed = await getAppSetting(STORE_STATUS_KEY);
+    if (!parsed) {
+      const raw = await fs.readFile(STORE_STATUS_FILE, 'utf8');
+      parsed = JSON.parse(raw);
+    }
     return {
       mode: validModes.includes(parsed?.mode) ? parsed.mode : 'auto',
       custom_note: typeof parsed?.custom_note === 'string' ? parsed.custom_note : '',
@@ -123,7 +128,6 @@ export async function getStoreStatus(_req, res) {
 
 export async function updateStoreStatus(req, res) {
   const { mode, custom_note } = req.body;
-  await fs.mkdir(UPLOADS_ROOT, { recursive: true });
 
   const nextSaved = {
     mode,
@@ -132,11 +136,18 @@ export async function updateStoreStatus(req, res) {
     updated_by: req.user?.name || req.user?.email || 'Kasir',
   };
 
-  await fs.writeFile(
-    STORE_STATUS_FILE,
-    JSON.stringify(nextSaved, null, 2),
-    'utf8'
-  );
+  await setAppSetting(STORE_STATUS_KEY, nextSaved);
+
+  await fs
+    .mkdir(UPLOADS_ROOT, { recursive: true })
+    .then(() =>
+      fs.writeFile(
+        STORE_STATUS_FILE,
+        JSON.stringify(nextSaved, null, 2),
+        'utf8'
+      )
+    )
+    .catch(() => {});
 
   const data = await getStoreStatusData();
   res.setHeader('Cache-Control', 'no-store');

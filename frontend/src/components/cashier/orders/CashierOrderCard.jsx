@@ -1,12 +1,23 @@
-import { CheckCircle2, Image as ImageIcon, QrCode } from 'lucide-react';
+import {
+  BluetoothConnected,
+  CheckCircle2,
+  Image as ImageIcon,
+  Printer,
+  QrCode,
+  Receipt,
+} from 'lucide-react';
 import { formatRupiah } from '../../../services/api.js';
 import { STATUS_CONFIG } from '../cashierConstants.js';
 
 export default function CashierOrderCard({
   order,
   isUpdating,
+  printerConnected = false,
+  printerBusy = false,
   onUpdateStatus,
   onShowQris,
+  onOpenReceipt,
+  onDirectBluetoothPrint,
 }) {
   const cfg = STATUS_CONFIG[order.status] || {
     label: order.status,
@@ -19,6 +30,7 @@ export default function CashierOrderCard({
     order.payment_method === 'qris' && order.status === 'pending_payment';
   const hasCustomerConfirmation =
     isPendingQris && Boolean(order.customer_confirmed_payment);
+  const canPrintReceipt = order.status !== 'cancelled';
 
   return (
     <article
@@ -127,6 +139,42 @@ export default function CashierOrderCard({
               </button>
             )}
           </div>
+
+          {canPrintReceipt && onOpenReceipt && (
+            <div className="flex items-center gap-1.5 pt-0.5">
+              <button
+                type="button"
+                disabled={printerBusy}
+                onClick={() =>
+                  printerConnected && onDirectBluetoothPrint
+                    ? onDirectBluetoothPrint(order)
+                    : onOpenReceipt(order)
+                }
+                className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-cream-100 px-3 py-2 text-[11px] font-extrabold text-espresso-900 ring-1 ring-cream-200 transition hover:bg-amber-cta/25 hover:ring-amber-cta active:scale-[0.99] disabled:opacity-60"
+              >
+                {printerConnected ? (
+                  <BluetoothConnected className="h-3.5 w-3.5 text-emerald-700" />
+                ) : (
+                  <Printer className="h-3.5 w-3.5 text-caramel-600" />
+                )}
+                {printerConnected
+                  ? 'Langsung Print Nota (57mm)'
+                  : 'Cetak Nota (57x30mm)'}
+              </button>
+
+              {printerConnected && (
+                <button
+                  type="button"
+                  onClick={() => onOpenReceipt(order)}
+                  title="Lihat pratinjau struk"
+                  aria-label="Lihat pratinjau struk"
+                  className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-white px-2.5 py-2 text-xs font-bold text-coffee-700 ring-1 ring-cream-200 transition hover:bg-cream-100"
+                >
+                  <Receipt className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </article>

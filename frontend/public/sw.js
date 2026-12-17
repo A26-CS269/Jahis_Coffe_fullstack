@@ -32,6 +32,9 @@ self.addEventListener('activate', (event) => {
 });
 
 function isFinancialOrApiRequest(url) {
+  if (url.pathname.startsWith('/api/uploads/')) {
+    return false;
+  }
   return (
     url.pathname.startsWith('/api') ||
     url.hostname.includes('midtrans.com') ||

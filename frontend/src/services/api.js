@@ -9,12 +9,13 @@ export function resolveBackendAssetUrl(assetPath) {
   ) {
     return assetPath;
   }
+  const cleanApiBase = API_BASE.replace(/\/$/, '');
+  if (assetPath.startsWith('/api/uploads/')) {
+    const subPath = assetPath.slice('/api'.length);
+    return `${cleanApiBase}${subPath}`;
+  }
   if (assetPath.startsWith('/uploads/')) {
-    if (API_BASE.startsWith('http://') || API_BASE.startsWith('https://')) {
-      const origin = API_BASE.replace(/\/api\/?$/, '');
-      return `${origin}${assetPath}`;
-    }
-    return assetPath;
+    return `${cleanApiBase}${assetPath}`;
   }
   return assetPath;
 }

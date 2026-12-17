@@ -6,6 +6,7 @@ const imageUrlValidator = Joi.string()
   .custom((value, helpers) => {
     if (
       value.startsWith('/uploads/menu/') ||
+      value.startsWith('/api/uploads/menu/') ||
       value.startsWith('/images/menu/')
     ) {
       if (value.includes('..')) {

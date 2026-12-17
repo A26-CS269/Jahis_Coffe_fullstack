@@ -33,6 +33,8 @@ export function useCashierOrders({ products, showToast }) {
     open: false,
     order: null,
   });
+  const [receiptModalOrder, setReceiptModalOrder] = useState(null);
+  const [lastReadyReceiptOrder, setLastReadyReceiptOrder] = useState(null);
 
   const loadOrders = useCallback(async ({ silent = false } = {}) => {
     if (!silent) setLoadingOrders(true);
@@ -71,12 +73,24 @@ export function useCashierOrders({ products, showToast }) {
   async function handleUpdateStatus(orderId, status) {
     setUpdatingOrderId(orderId);
     try {
+      const targetBefore = orders.find((o) => o.id === orderId) || null;
       const res = await apiRequest(`/orders/${orderId}/status`, {
         method: 'PATCH',
         body: JSON.stringify({ status }),
       });
       showToast(res.message || 'Status pesanan diperbarui');
       await loadOrders({ silent: true });
+      if (
+        targetBefore &&
+        ['preparing', 'ready', 'completed'].includes(status)
+      ) {
+        setLastReadyReceiptOrder({
+          ...targetBefore,
+          ...(res.data || {}),
+          status,
+          items: targetBefore.items || [],
+        });
+      }
     } catch (err) {
       showToast(err.message || 'Gagal memperbarui status pesanan', 'error');
     } finally {
@@ -180,6 +194,8 @@ export function useCashierOrders({ products, showToast }) {
           customer_name: cashierCustomerName.trim(),
           notes: formatItemsNotes(cashierItems, cashierNotes),
           payment_method: cashierPaymentMethod,
+          cash_received:
+            cashierPaymentMethod === 'cashier' ? cashReceived : null,
           items: aggregateOrderItems(cashierItems),
         }),
       });
@@ -197,12 +213,13 @@ export function useCashierOrders({ products, showToast }) {
           `Pesanan ${createdOrder.order_code} dibuat — silakan arahkan pembeli scan QRIS.`
         );
       } else {
+        setLastReadyReceiptOrder(createdOrder);
         const changeInfo =
           cashReceived !== null && cashReceived > totalOrder
             ? ` (Kembalian ${formatRupiah(cashReceived - totalOrder)})`
             : '';
         showToast(
-          `Pesanan ${createdOrder.order_code} lunas tunai${changeInfo} & masuk antrean barista.`
+          `Pesanan ${createdOrder.order_code} lunas tunai${changeInfo} & siap cetak nota.`
         );
       }
     } catch (err) {
@@ -275,6 +292,10 @@ export function useCashierOrders({ products, showToast }) {
     setQrisConfig,
     qrisModalState,
     setQrisModalState,
+    receiptModalOrder,
+    setReceiptModalOrder,
+    lastReadyReceiptOrder,
+    setLastReadyReceiptOrder,
     posFormProps: {
       customerName: cashierCustomerName,
       setCustomerName: setCashierCustomerName,

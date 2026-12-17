@@ -10,6 +10,7 @@ function isCustomImageSource(url) {
   if (!url) return false;
   return (
     url.startsWith('/uploads/') ||
+    url.startsWith('/api/uploads/') ||
     url.startsWith('http://') ||
     url.startsWith('https://') ||
     url.startsWith('data:image/')

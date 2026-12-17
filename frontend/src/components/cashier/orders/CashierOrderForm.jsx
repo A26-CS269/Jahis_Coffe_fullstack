@@ -1,5 +1,7 @@
 import {
   Banknote,
+  Bluetooth,
+  BluetoothConnected,
   Plus,
   QrCode,
   Search,
@@ -30,6 +32,7 @@ export default function CashierOrderForm({
   onChangeQuantity,
   onUpdateItemOption,
   onOpenQrisSetup,
+  printer,
   onSubmit,
 }) {
   const total = useMemo(
@@ -79,16 +82,54 @@ export default function CashierOrderForm({
           </p>
         </div>
 
-        {onOpenQrisSetup && (
-          <button
-            type="button"
-            onClick={onOpenQrisSetup}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-cream-100 px-3 py-1.5 text-[11px] font-bold text-espresso-900 transition hover:bg-cream-200"
-          >
-            <Settings2 className="h-3.5 w-3.5 text-caramel-600" />
-            Atur QRIS Kasir
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {printer?.supported && (
+            <button
+              type="button"
+              disabled={printer.busy}
+              onClick={() =>
+                printer.connected
+                  ? printer.disconnectPrinter()
+                  : printer.connectPrinter().catch(() => {})
+              }
+              title={
+                printer.connected
+                  ? `Terhubung ke ${printer.deviceName}. Klik untuk putuskan.`
+                  : 'Sambungkan mesin printer nota Bluetooth 57x30mm'
+              }
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-50 ${
+                printer.connected
+                  ? 'bg-emerald-100 text-emerald-950 ring-1 ring-emerald-300 hover:bg-emerald-200'
+                  : 'bg-cream-100 text-espresso-900 hover:bg-cream-200'
+              }`}
+            >
+              {printer.connected ? (
+                <>
+                  <BluetoothConnected className="h-3.5 w-3.5 text-emerald-700" />
+                  <span className="max-w-[140px] truncate">
+                    {printer.deviceName} (57mm)
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Bluetooth className="h-3.5 w-3.5 text-caramel-600" />
+                  <span>Printer Bluetooth 57mm</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {onOpenQrisSetup && (
+            <button
+              type="button"
+              onClick={onOpenQrisSetup}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-cream-100 px-3 py-1.5 text-[11px] font-bold text-espresso-900 transition hover:bg-cream-200"
+            >
+              <Settings2 className="h-3.5 w-3.5 text-caramel-600" />
+              Atur QRIS Kasir
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Nama Pembeli & Cari Menu */}

@@ -8,7 +8,8 @@ function generateOrderCode() {
 }
 
 export async function createOrder(req, res) {
-  const { customer_name, notes, payment_method, items } = req.body;
+  const { customer_name, notes, payment_method, cash_received, items } =
+    req.body;
   const userId = req.user.id;
   const isStaff = ['cashier', 'admin'].includes(req.user.role);
 
@@ -96,7 +97,48 @@ export async function createOrder(req, res) {
       );
     }
 
-    return { ...createdOrder, items: normalizedItems };
+    let resolvedCashReceived = null;
+    let resolvedChangeAmount = null;
+
+    if (payment_method === 'cashier') {
+      const numericCash =
+        typeof cash_received === 'number' && cash_received >= totalAmount
+          ? cash_received
+          : null;
+      resolvedCashReceived = numericCash;
+      resolvedChangeAmount =
+        numericCash !== null ? numericCash - totalAmount : null;
+
+      const cashMeta = {
+        mode: 'cash',
+        ...(numericCash !== null
+          ? {
+              cash_received: resolvedCashReceived,
+              change_amount: resolvedChangeAmount,
+            }
+          : {}),
+      };
+
+      await client.query(
+        `INSERT INTO payments (
+           order_id, midtrans_order_id, payment_type, gross_amount, status, raw_notification, paid_at
+         ) VALUES ($1, $2, 'cash', $3, 'settlement', $4::jsonb, now())
+         ON CONFLICT (order_id) DO NOTHING`,
+        [
+          createdOrder.id,
+          `CASH-${orderCode}`,
+          totalAmount,
+          JSON.stringify(cashMeta),
+        ]
+      );
+    }
+
+    return {
+      ...createdOrder,
+      cash_received: resolvedCashReceived,
+      change_amount: resolvedChangeAmount,
+      items: normalizedItems,
+    };
   });
 
   res.setHeader('Cache-Control', 'no-store');
@@ -138,6 +180,8 @@ export async function listOrders(req, res) {
       p.paid_at,
       COALESCE((p.raw_notification->>'customer_confirmed')::boolean, false) AS customer_confirmed_payment,
       p.raw_notification->>'proof_image_url' AS payment_proof_url,
+      (p.raw_notification->>'cash_received')::int AS cash_received,
+      (p.raw_notification->>'change_amount')::int AS change_amount,
       COALESCE(
         json_agg(
           json_build_object(

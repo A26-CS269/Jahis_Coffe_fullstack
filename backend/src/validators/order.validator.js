@@ -4,6 +4,12 @@ export const createOrderSchema = Joi.object({
   customer_name: Joi.string().trim().min(2).max(120).optional(),
   notes: Joi.string().trim().max(500).allow('').default(''),
   payment_method: Joi.string().valid('qris', 'cashier').default('qris'),
+  cash_received: Joi.number()
+    .integer()
+    .min(0)
+    .max(100_000_000)
+    .allow(null)
+    .optional(),
   items: Joi.array()
     .items(
       Joi.object({

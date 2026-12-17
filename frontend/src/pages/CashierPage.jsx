@@ -9,12 +9,14 @@ import MenuFormModal from '../components/cashier/menu/MenuFormModal.jsx';
 import CashierOrdersTab from '../components/cashier/orders/CashierOrdersTab.jsx';
 import CashierQrisModal from '../components/cashier/qris/CashierQrisModal.jsx';
 import CashierRecapTab from '../components/cashier/recap/CashierRecapTab.jsx';
+import OrderReceiptModal from '../components/receipt/OrderReceiptModal.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { useCashierForecast } from '../hooks/useCashierForecast.js';
 import { useCashierMenu } from '../hooks/useCashierMenu.js';
 import { useCashierOrders } from '../hooks/useCashierOrders.js';
 import { useCashierRecap } from '../hooks/useCashierRecap.js';
+import { useThermalPrinter } from '../hooks/useThermalPrinter.js';
 
 export default function CashierPage() {
   const { user } = useAuth();
@@ -26,6 +28,7 @@ export default function CashierPage() {
   const orders = useCashierOrders({ products: menu.products, showToast });
   const recap = useCashierRecap({ activeTab, showToast });
   const forecast = useCashierForecast({ activeTab, showToast });
+  const printer = useThermalPrinter({ showToast });
 
   return (
     <div className="space-y-6">
@@ -61,6 +64,10 @@ export default function CashierPage() {
       {activeTab === 'orders' && (
         <CashierOrdersTab
           posFormProps={orders.posFormProps}
+          printer={printer}
+          lastReadyReceiptOrder={orders.lastReadyReceiptOrder}
+          onDismissLastReceipt={() => orders.setLastReadyReceiptOrder(null)}
+          onOpenReceipt={(order) => orders.setReceiptModalOrder(order)}
           statusFilter={orders.statusFilter}
           setStatusFilter={orders.setStatusFilter}
           searchQuery={orders.searchQuery}
@@ -164,6 +171,14 @@ export default function CashierPage() {
           await menu.handleToggleAvailability(target);
         }}
       />
+
+      {orders.receiptModalOrder && (
+        <OrderReceiptModal
+          order={orders.receiptModalOrder}
+          roleLabel="Kasir POS"
+          onClose={() => orders.setReceiptModalOrder(null)}
+        />
+      )}
     </div>
   );
 }

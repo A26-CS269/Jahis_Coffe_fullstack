@@ -4,12 +4,17 @@ import { Link, useLocation } from 'react-router-dom';
 import CustomerOrderCard from '../components/orders/CustomerOrderCard.jsx';
 import CustomerQrisModal from '../components/orders/CustomerQrisModal.jsx';
 import { StoreStatusNoticeBox } from '../components/orders/StoreStatusNoticeBox.jsx';
+import OrderReceiptModal from '../components/receipt/OrderReceiptModal.jsx';
 import { useStoreStatus } from '../context/StoreStatusContext.jsx';
+import { useToast } from '../context/ToastContext.jsx';
+import { useThermalPrinter } from '../hooks/useThermalPrinter.js';
 import { apiRequest, loadMidtransSnap } from '../services/api.js';
 
 export default function OrdersPage() {
   const location = useLocation();
   const { storeStatus } = useStoreStatus();
+  const { showToast } = useToast();
+  const printer = useThermalPrinter({ showToast });
   const autoOpenedOrderRef = useRef(null);
 
   const [orders, setOrders] = useState([]);
@@ -19,6 +24,7 @@ export default function OrdersPage() {
     merchant_name: 'JahisCoffee',
   });
   const [staticQrisOrder, setStaticQrisOrder] = useState(null);
+  const [receiptOrder, setReceiptOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [syncingId, setSyncingId] = useState(null);
@@ -250,8 +256,14 @@ export default function OrdersPage() {
               order={order}
               qrisMode={qrisConfig.effective_mode}
               isSyncing={syncingId === order.id}
+              printerConnected={printer.connected}
+              printerBusy={printer.busy}
               onPayQris={handlePayQris}
               onFallbackSync={handleFallbackSync}
+              onOpenReceipt={(target) => setReceiptOrder(target)}
+              onDirectBluetoothPrint={(target) =>
+                printer.printViaBluetooth(target)
+              }
             />
           ))}
         </div>
@@ -263,6 +275,14 @@ export default function OrdersPage() {
           qrisConfig={qrisConfig}
           onConfirmed={() => fetchOrders({ silent: true })}
           onClose={() => setStaticQrisOrder(null)}
+        />
+      )}
+
+      {receiptOrder && (
+        <OrderReceiptModal
+          order={receiptOrder}
+          roleLabel="Nota Pelanggan"
+          onClose={() => setReceiptOrder(null)}
         />
       )}
     </div>

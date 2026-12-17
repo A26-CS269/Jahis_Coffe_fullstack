@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extToMimeType, saveUploadedMedia } from '../config/appStorage.js';
 import { query } from '../config/db.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -170,8 +171,6 @@ export async function uploadProductImage(req, res) {
     );
   }
 
-  await fs.mkdir(MENU_UPLOADS_DIR, { recursive: true });
-
   const safePrefix =
     (slug || 'menu')
       .toLowerCase()
@@ -181,15 +180,25 @@ export async function uploadProductImage(req, res) {
 
   const uniqueSuffix = `${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
   const fileName = `${safePrefix}-${uniqueSuffix}.${ext}`;
-  const filePath = path.join(MENU_UPLOADS_DIR, fileName);
+  const mediaKey = `menu/${fileName}`;
 
-  await fs.writeFile(filePath, buffer);
+  await saveUploadedMedia({
+    mediaKey,
+    mimeType: extToMimeType(ext),
+    buffer,
+  });
+
+  // Salin ke folder lokal bila sistem file mendukung penulisan (mode dev lokal)
+  await fs
+    .mkdir(MENU_UPLOADS_DIR, { recursive: true })
+    .then(() => fs.writeFile(path.join(MENU_UPLOADS_DIR, fileName), buffer))
+    .catch(() => {});
 
   return res.status(201).json({
     success: true,
     message: 'Foto menu berhasil diunggah',
     data: {
-      image_url: `/uploads/menu/${fileName}`,
+      image_url: `/api/uploads/menu/${fileName}`,
     },
   });
 }

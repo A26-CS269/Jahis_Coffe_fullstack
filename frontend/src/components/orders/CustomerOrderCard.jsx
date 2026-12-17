@@ -1,8 +1,11 @@
 import {
+  BluetoothConnected,
   CheckCircle2,
   Clock,
   Coffee,
+  Printer,
   QrCode,
+  Receipt,
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
@@ -17,8 +20,12 @@ export default function CustomerOrderCard({
   order,
   qrisMode = 'static',
   isSyncing,
+  printerConnected = false,
+  printerBusy = false,
   onPayQris,
   onFallbackSync,
+  onOpenReceipt,
+  onDirectBluetoothPrint,
 }) {
   const badge = STATUS_LABELS[order.status] || {
     label: order.status,
@@ -31,6 +38,11 @@ export default function CustomerOrderCard({
     isPendingQris && Boolean(order.customer_confirmed_payment);
   const isReady = order.status === 'ready';
   const isPreparing = order.status === 'preparing';
+  const canPrintReceipt =
+    order.status !== 'cancelled' &&
+    (['preparing', 'ready', 'completed'].includes(order.status) ||
+      order.payment_status === 'settlement' ||
+      Boolean(order.customer_confirmed_payment));
 
   return (
     <article
@@ -200,17 +212,54 @@ export default function CustomerOrderCard({
           </div>
         )}
 
-        {order.payment_status === 'settlement' && (
-          <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Pembayaran QRIS terverifikasi
-          </div>
-        )}
+        {order.payment_method === 'qris' &&
+          order.payment_status === 'settlement' && (
+            <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Pembayaran QRIS terverifikasi
+            </div>
+          )}
 
         {order.payment_method === 'cashier' && order.status !== 'cancelled' && (
           <div className="mt-2.5 flex items-center gap-1.5 text-[11px] font-semibold text-coffee-700">
             <Clock className="h-3.5 w-3.5 text-caramel-600" />
             Dipesan &amp; dibayar tunai melalui kasir
+          </div>
+        )}
+
+        {canPrintReceipt && onOpenReceipt && (
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              disabled={printerBusy}
+              onClick={() =>
+                printerConnected && onDirectBluetoothPrint
+                  ? onDirectBluetoothPrint(order)
+                  : onOpenReceipt(order)
+              }
+              className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-espresso-900 px-3 py-2.5 text-xs font-extrabold text-amber-cta shadow-2xs transition hover:bg-coffee-700 active:scale-[0.99] disabled:opacity-60"
+            >
+              {printerConnected ? (
+                <BluetoothConnected className="h-3.5 w-3.5" />
+              ) : (
+                <Printer className="h-3.5 w-3.5" />
+              )}
+              {printerConnected
+                ? 'Langsung Print Nota (57x30mm)'
+                : 'Cetak Nota Transaksi'}
+            </button>
+
+            {printerConnected && (
+              <button
+                type="button"
+                onClick={() => onOpenReceipt(order)}
+                title="Lihat pratinjau struk 57x30mm"
+                aria-label="Lihat pratinjau struk"
+                className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-cream-100 px-3 py-2.5 text-xs font-bold text-espresso-900 ring-1 ring-cream-200 transition hover:bg-cream-200"
+              >
+                <Receipt className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         )}
       </div>

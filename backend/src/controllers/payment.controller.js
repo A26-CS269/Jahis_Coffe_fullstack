@@ -3,6 +3,14 @@ import fsSync from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  deleteUploadedMedia,
+  extToMimeType,
+  getAppSetting,
+  hasUploadedMedia,
+  saveUploadedMedia,
+  setAppSetting,
+} from '../config/appStorage.js';
 import { query, withTransaction } from '../config/db.js';
 import {
   createSnapTransaction,
@@ -20,6 +28,7 @@ const FRONTEND_PUBLIC_IMAGES_DIR = path.resolve(
   '../../../frontend/public/images'
 );
 const QRIS_CONFIG_FILE = path.join(QRIS_UPLOADS_DIR, 'config.json');
+const QRIS_SETTING_KEY = 'qris_config';
 const MAX_QRIS_BYTES = 2.5 * 1024 * 1024;
 
 function detectImageExtension(buffer) {
@@ -59,17 +68,25 @@ function findPublicFolderQrisUrl() {
 
 async function readStaticQrisMeta() {
   try {
-    const raw = await fs.readFile(QRIS_CONFIG_FILE, 'utf8');
-    const parsed = JSON.parse(raw);
+    let parsed = await getAppSetting(QRIS_SETTING_KEY);
+    if (!parsed) {
+      const raw = await fs.readFile(QRIS_CONFIG_FILE, 'utf8');
+      parsed = JSON.parse(raw);
+    }
     let uploadedUrl = null;
     if (parsed?.fileName) {
       const safeName = path.basename(parsed.fileName);
-      const fullPath = path.join(QRIS_UPLOADS_DIR, safeName);
-      try {
-        await fs.access(fullPath);
-        uploadedUrl = `/uploads/qris/${safeName}`;
-      } catch {
-        uploadedUrl = null;
+      const inDb = await hasUploadedMedia(`qris/${safeName}`).catch(() => false);
+      if (inDb) {
+        uploadedUrl = `/api/uploads/qris/${safeName}`;
+      } else {
+        const fullPath = path.join(QRIS_UPLOADS_DIR, safeName);
+        try {
+          await fs.access(fullPath);
+          uploadedUrl = `/api/uploads/qris/${safeName}`;
+        } catch {
+          uploadedUrl = null;
+        }
       }
     }
     return {
@@ -119,7 +136,6 @@ export async function getQrisConfig(_req, res) {
 
 export async function updateQrisMode(req, res) {
   const { mode, merchant_name } = req.body;
-  await fs.mkdir(QRIS_UPLOADS_DIR, { recursive: true });
   const prev = await readStaticQrisMeta();
 
   const nextMeta = {
@@ -130,11 +146,15 @@ export async function updateQrisMode(req, res) {
     mode,
     updatedAt: new Date().toISOString(),
   };
-  await fs.writeFile(
-    QRIS_CONFIG_FILE,
-    JSON.stringify(nextMeta, null, 2),
-    'utf8'
-  );
+
+  await setAppSetting(QRIS_SETTING_KEY, nextMeta);
+
+  await fs
+    .mkdir(QRIS_UPLOADS_DIR, { recursive: true })
+    .then(() =>
+      fs.writeFile(QRIS_CONFIG_FILE, JSON.stringify(nextMeta, null, 2), 'utf8')
+    )
+    .catch(() => {});
 
   const payload = await buildQrisConfigPayload();
   res.setHeader('Cache-Control', 'no-store');
@@ -171,17 +191,20 @@ export async function uploadQrisImage(req, res) {
     );
   }
 
-  await fs.mkdir(QRIS_UPLOADS_DIR, { recursive: true });
-
   const prev = await readStaticQrisMeta();
   if (prev.fileName) {
+    await deleteUploadedMedia(`qris/${prev.fileName}`).catch(() => {});
     await fs
       .unlink(path.join(QRIS_UPLOADS_DIR, prev.fileName))
       .catch(() => {});
   }
 
   const fileName = `qris-jahiscoffee-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
-  await fs.writeFile(path.join(QRIS_UPLOADS_DIR, fileName), buffer);
+  await saveUploadedMedia({
+    mediaKey: `qris/${fileName}`,
+    mimeType: extToMimeType(ext),
+    buffer,
+  });
 
   const nextMeta = {
     fileName,
@@ -192,11 +215,20 @@ export async function uploadQrisImage(req, res) {
     mode: 'static',
     updatedAt: new Date().toISOString(),
   };
-  await fs.writeFile(
-    QRIS_CONFIG_FILE,
-    JSON.stringify(nextMeta, null, 2),
-    'utf8'
-  );
+
+  await setAppSetting(QRIS_SETTING_KEY, nextMeta);
+
+  await fs
+    .mkdir(QRIS_UPLOADS_DIR, { recursive: true })
+    .then(async () => {
+      await fs.writeFile(path.join(QRIS_UPLOADS_DIR, fileName), buffer);
+      await fs.writeFile(
+        QRIS_CONFIG_FILE,
+        JSON.stringify(nextMeta, null, 2),
+        'utf8'
+      );
+    })
+    .catch(() => {});
 
   const payload = await buildQrisConfigPayload();
   res.setHeader('Cache-Control', 'no-store');
@@ -210,6 +242,7 @@ export async function uploadQrisImage(req, res) {
 export async function deleteQrisImage(_req, res) {
   const prev = await readStaticQrisMeta();
   if (prev.fileName) {
+    await deleteUploadedMedia(`qris/${prev.fileName}`).catch(() => {});
     await fs
       .unlink(path.join(QRIS_UPLOADS_DIR, prev.fileName))
       .catch(() => {});
@@ -221,6 +254,9 @@ export async function deleteQrisImage(_req, res) {
     mode: prev.mode || 'auto',
     updatedAt: new Date().toISOString(),
   };
+
+  await setAppSetting(QRIS_SETTING_KEY, nextMeta);
+
   await fs
     .mkdir(QRIS_UPLOADS_DIR, { recursive: true })
     .then(() =>
@@ -285,10 +321,17 @@ export async function confirmStaticQrisPayment(req, res) {
       );
     }
 
-    await fs.mkdir(QRIS_PROOFS_DIR, { recursive: true });
     const fileName = `bukti-${order.order_code.toLowerCase()}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
-    await fs.writeFile(path.join(QRIS_PROOFS_DIR, fileName), buffer);
-    proofUrl = `/uploads/qris-proofs/${fileName}`;
+    await saveUploadedMedia({
+      mediaKey: `qris-proofs/${fileName}`,
+      mimeType: extToMimeType(ext),
+      buffer,
+    });
+    await fs
+      .mkdir(QRIS_PROOFS_DIR, { recursive: true })
+      .then(() => fs.writeFile(path.join(QRIS_PROOFS_DIR, fileName), buffer))
+      .catch(() => {});
+    proofUrl = `/api/uploads/qris-proofs/${fileName}`;
   }
 
   const metaJson = {
